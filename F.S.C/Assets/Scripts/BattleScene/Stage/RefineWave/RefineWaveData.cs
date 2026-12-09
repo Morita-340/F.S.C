@@ -9,6 +9,12 @@ public abstract class RefineWaveData : ScriptableObject
     [SerializeField]protected string ExplainText;
     [SerializeField]protected Vector2 ExplainTexPos;
     [SerializeField]protected GSetting.WaveShapePreset waveShapePreset;
+    [SerializeField] protected Bounds PostCombatFaseAreaBounds;
+    [SerializeField] protected Bounds CurrentCombatFaseAreaBounds;
+    /// <summary>
+    /// 一次的にプレイヤーの追従を切って特定の座標へカメラを移動させるフラグ
+    /// </summary>
+    [SerializeField] protected bool CameraFocus = false;
     protected IWaveRuntime waveRuntime;
     /// <summary>
     /// 前から順に座標を利用していく。改行単位で1ウェーブの敵機数を増やす（3-6-9-12,4-8-12）
@@ -20,7 +26,7 @@ public abstract class RefineWaveData : ScriptableObject
                         new Vector3(0,0,0),new Vector3(0,0,0),new Vector3(0,0,0),new Vector3(0,0,0)},
         //上から塊で出現
         new Vector3[12]{new Vector3(0.5f,0.9f,180),new Vector3(0.1f,0.9f,-120),new Vector3(0.9f,0.9f,120),
-                        new Vector3(0,0,0),new Vector3(0,0,0),new Vector3(0,0,0),
+                        new Vector3(0.2f,0.85f,-120),new Vector3(0.8f,0.85f,120),new Vector3(0.3f,0.85f,180),
                         new Vector3(0,0,0),new Vector3(0,0,0),new Vector3(0,0,0),
                         new Vector3(0,0,0),new Vector3(0,0,0),new Vector3(0,0,0),},
         //下から塊で出現
@@ -62,7 +68,15 @@ public abstract class RefineWaveData : ScriptableObject
     protected Vector3[] GetSelectedWaveShapePreset(){
         return InstPosPreSet[(int)waveShapePreset];
     }
-    public abstract IWaveRuntime InitialSetting(RefineBattleSceneFlowManager ReBSFM, RefinePlayerUnitDestroyManagementScript inputRePUDMS);
+    //public Bounds GetPostCombatAreaBounds()
+    //{
+    //    return PostCombatFaseAreaBounds;
+    //}
+    //public Bounds GetCurrentCombatAreaBounds()
+    //{
+    //    return CurrentCombatFaseAreaBounds;
+    //}
+    public abstract IWaveRuntime InitialSetting(RefineBattleSceneFlowManager ReBSFM, RefinePlayerUnitDestroyManagementScript inputRePUDMS,MainCameraController MCC,PlayerMovableAreaInWave PMAIW);
     public virtual void DestroyProcess(RefineBattleSceneFlowManager ReBSFM)
     {
         //RefineSpSはWaveに関係なく消去したいので

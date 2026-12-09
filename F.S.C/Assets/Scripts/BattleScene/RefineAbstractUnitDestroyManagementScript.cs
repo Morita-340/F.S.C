@@ -41,7 +41,7 @@ public class RefineAbstractUnitDestroyManagementScript : MonoBehaviour
     /// </summary>
     protected bool initialUpdate = true;
     protected bool caluculateFlag = false;
-    [SerializeField,ReadOnly]
+    [SerializeField, ReadOnly]
     protected List<AbstractPartsController> PartsList = new List<AbstractPartsController>();
     //横型探索用のスタック用リスト
     private Stack<UnitData> StackForBreathFirstSearch = new Stack<UnitData>();
@@ -50,17 +50,22 @@ public class RefineAbstractUnitDestroyManagementScript : MonoBehaviour
     float time = 0;
     [SerializeField] protected SoundController SCer;
     protected RefineAbstractUnitAttackManagementScript ReAUAMS;
+    protected AbstractUnitMoveManagementScript AUMMS;
+    [SerializeField, ReadOnly] protected PlayerSActionFeedBackUIController PAFBUIC;
     protected virtual void Awake()
     {
         ThisGameObject = gameObject;
         initPrimeUnitHP = primeUnitsHP;
         ReAUAMS = GetComponent<RefineAbstractUnitAttackManagementScript>();
+        AUMMS = GetComponent<AbstractUnitMoveManagementScript>();
     }
     // Start is called before the first frame update
     protected virtual void Start()
     {
         MCC = GameObject.Find("Main Camera")?.GetComponent<MainCameraController>();
-        SetUnitData();
+        //ゲームシーン上の名前に依存しているので要注意である
+        PAFBUIC = GameObject.Find(GSetting.UniqueObjectName.UICanvas.ToString()).transform.Find("PlayerSActionFeedBackUI").GetComponent<PlayerSActionFeedBackUIController>();
+        StartCoroutine(SetUnitData());
     }
     protected virtual void Update()
     {
@@ -97,6 +102,7 @@ public class RefineAbstractUnitDestroyManagementScript : MonoBehaviour
                 }
             }
         }
+        SetPartsListToAttackMoveManagementScript();
         combatPower = CaluculateCombatPower();
     }
     /// <summary>
@@ -104,7 +110,7 @@ public class RefineAbstractUnitDestroyManagementScript : MonoBehaviour
     /// </summary>
     /// <param name="DeleteData"></param>
     /// <param name="inputIsDead">コアの破壊により機体が撃墜されたかどうかを識別</param>
-    public virtual void DestroyProcess(UnitData DeleteData,bool inputIsDead)
+    public virtual void DestroyProcess(UnitData DeleteData, bool inputIsDead)
     {
         //探索が届かなかったユニットAlreadySearch = falseのユニットは分離対象となる
         UnitBreathFirstSearch(ThisUnitSCore.GetThisUnitData());
@@ -115,6 +121,7 @@ public class RefineAbstractUnitDestroyManagementScript : MonoBehaviour
         //DeleteAllRangeMesh();
         StackCopy.Clear();
         caluculateFlag = true;
+        SetPartsListToAttackMoveManagementScript();
         //combatPower = CaluculateCombatPower();
     }
     //幅優先探索の処理(リンクの繋がっているユニットの洗い出し)
@@ -179,10 +186,12 @@ public class RefineAbstractUnitDestroyManagementScript : MonoBehaviour
             //パーツそれぞれに対して今回の探索でtrueになったUnitを親オブジェクトごとまとめて渡してもらう
             foreach (ReversibleConnectionPartsController Parts in NotResearchPartsList)
             {
+                Debug.LogWarning("AAX" + Parts.name + Parts.GetChildUnitDataList().Count);
                 //分離対象のうち、今回の探索でtrueになったユニットが存在しない＝すぐに分離しないパーツはあとの処理を飛ばす＝今回まとめる分離対象だけ選別
                 if (Parts.AllUnitSearched(false, 1)) { continue; }
                 //二度目のBFSでtrue＝今回分離対象になったUnitはフラグが立っているので、これをリストにまとめる
                 Parts.SetRegeneUnitList();
+                Debug.LogWarning("AAXA" + Parts.name + Parts.GetChildUnitDataList().Count);
                 RegenePartsList.Add(Parts);
                 //再生成対象が初めて検出された時のみこの処理を行う
                 if (regeneFirstTime == true)
@@ -210,6 +219,7 @@ public class RefineAbstractUnitDestroyManagementScript : MonoBehaviour
                 PartsObj.transform.localPosition -= UnitDefferenceVector;
                 foreach (UnitData unitData in RegeneUnitList)
                 {
+                    Debug.LogWarning("AAY" + unitData.ReturnThisUnit().name);
                     GameObject RegeneObj = Instantiate(
                         unitData.ReturnThisUnit().gameObject, PartsObj.transform)
                         .GetComponent<UnitBase>().UnitSetting(GSetting.ObjTagName.DestroyedUnit.ToString(), (int)GSetting.UniqueLayerName.DestroyedUnit);
@@ -273,7 +283,8 @@ public class RefineAbstractUnitDestroyManagementScript : MonoBehaviour
     /// isDeadを参照する際に呼び出す
     /// </summary>
     /// <returns></returns>
-    public bool GetIsDead(){
+    public bool GetIsDead()
+    {
         return isDead;
     }
     public virtual void DeleteAllRangeMesh()
@@ -283,9 +294,18 @@ public class RefineAbstractUnitDestroyManagementScript : MonoBehaviour
             Parts.DeleteAllRangeMesh();
         }
     }
-    public virtual List<AbstractPartsController> GetPartsList()
+    public virtual void SetPartsListToAttackMoveManagementScript()
     {
-        return PartsList;
+        ReAUAMS.SetPartList(PartsList);
+        List<BoosterParts> boosterPartList = new List<BoosterParts>();
+        foreach (AbstractPartsController apc in PartsList)
+        {
+            if (apc is BoosterParts boosterParts)
+            {
+                boosterPartList.Add(boosterParts);
+            }
+        }
+        AUMMS.SetBoosterPartsList(boosterPartList);
     }
     public int GetPrimeUnitsHP()
     {
@@ -294,27 +314,29 @@ public class RefineAbstractUnitDestroyManagementScript : MonoBehaviour
     /// <summary>
     /// 
     /// </summary>
-    /// <param name="decreaseValue"></param>
+    /// <param name="inputDecreaseValue"></param>
     /// <param name="ratio"></param>
-    public virtual void DecreasePrimeUnitsHP(int decreaseValue,bool unitToUnitTouchDamageMode,float interval,bool ratio)
+    public virtual void DecreasePrimeUnitsHP(int inputDecreaseValue, bool unitToUnitTouchDamageMode, float interval, bool ratio)
     {
         if (!ratio)
         {
-            primeUnitsHP -= decreaseValue;
+            primeUnitsHP -= inputDecreaseValue;
         }
         else
         {
             //割合ダメージ量を計算
-            int decreaseRatioValue = (int)(initPrimeUnitHP *(decreaseValue / 100f));
-            Debug.LogWarning(initPrimeUnitHP +" "+decreaseValue+" "+decreaseRatioValue);
+            int decreaseRatioValue = (int)(initPrimeUnitHP * (inputDecreaseValue / 100f));
+            Debug.LogWarning(initPrimeUnitHP + " " + inputDecreaseValue + " " + decreaseRatioValue);
             //HP割合減少値の計算結果が0-1間なら1として扱う＝最小でも1ダメージは食らう
             primeUnitsHP -= decreaseRatioValue > 0 ? decreaseRatioValue : 1;
         }
     }
-    public int GetCombatPower(){
+    public int GetCombatPower()
+    {
         return combatPower;
     }
-    public virtual int CaluculateCombatPower(){
+    public virtual int CaluculateCombatPower()
+    {
         combatPower = 0;
         attackPower = 0;
         //オブジェクト構造が変わったため変更
@@ -386,5 +408,35 @@ public class RefineAbstractUnitDestroyManagementScript : MonoBehaviour
         */
 
         return newParent;
+    }
+    /// <summary>
+    /// 座標決定、合体処理。合体させるactivejointUnitがあるパーツの座標を取得
+    /// </summary>
+    /// <param name="CaptureObjInfoList"></param>
+    public void AttachParts(List<CaptureObjInfo> CaptureObjInfoList)
+    {
+        if (CaptureObjInfoList.Count >= 1)
+        {
+            ReversibleConnectionPartsController RCPC = CaptureObjInfoList[0].CaptureParts as ReversibleConnectionPartsController;
+            RCPC.GetActiveJointLink()?.AttachEffectActive();
+        }
+        foreach (CaptureObjInfo part in CaptureObjInfoList)
+        {
+            Debug.LogAssertion("WWW" + part.CaptureParts.gameObject.name + part.position + part.rotation.eulerAngles + transform);
+            Instantiate(part.CaptureParts.gameObject, part.position, part.rotation, transform).GetComponent<ReversibleConnectionPartsController>().CaptureProcess();
+        }
+        StartCoroutine(SetUnitData());
+    }
+    public void DamageDisplay(GSetting.ObjTagName objTagName, int damagePoint, Vector2 damagedPosition)
+    {
+        PAFBUIC.DamageDisplay(objTagName, damagePoint, damagedPosition);
+    }
+    public void PurgeParts()
+    {
+
+    }
+    public void GravityPullBack(Vector2 PullDir)
+    {
+        AUMMS.GravityPullBack(PullDir);
     }
 }

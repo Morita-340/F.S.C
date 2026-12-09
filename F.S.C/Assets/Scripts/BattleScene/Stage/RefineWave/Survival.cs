@@ -16,11 +16,21 @@ public class Survival : RefineWaveData
     [SerializeField, Range(1f, 60f)]
     float survivalTime = 30f;
     //色んなルール（変数）を記述
-    public override IWaveRuntime InitialSetting(RefineBattleSceneFlowManager ReBSFM, RefinePlayerUnitDestroyManagementScript inputRePUDMS)
+    public override IWaveRuntime InitialSetting(RefineBattleSceneFlowManager ReBSFM,
+                                                RefinePlayerUnitDestroyManagementScript
+                                                inputRePUDMS,MainCameraController MCC,
+                                                PlayerMovableAreaInWave PMAIW)
     {
         SRT = ReBSFM.AddComponent<SurvivalRuntime>();
         waveRuntime = SRT;
-        SRT.InitialSetting(inputRePUDMS, instantiableEnemyList, GetSelectedWaveShapePreset(),survivalTime);
+        SRT.InitialSetting(inputRePUDMS,
+                        instantiableEnemyList,
+                        GetSelectedWaveShapePreset(),
+                        PMAIW,
+                        PostCombatFaseAreaBounds,
+                        CurrentCombatFaseAreaBounds,
+                        survivalTime);
+        waveRuntime.CameraFocusObject(CameraFocus,MCC);
         return SRT;
     }
     public override void DestroyProcess(RefineBattleSceneFlowManager ReBSFM)

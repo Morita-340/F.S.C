@@ -97,6 +97,7 @@ public class PlayerMachineDisplayManager : MonoBehaviour
         foreach (PlayerMachineIcon icon in MachineIconList)
         {
             icon.SetPushAccepted(false);
+            icon.SetPointAccepted(false);
         }
     }
 }

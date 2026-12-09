@@ -13,4 +13,11 @@ public class RefineEnemyUnitAttackManagementScript : RefineAbstractUnitAttackMan
         //Debug.LogAssertion("NNNNNNN");
         return base.SetTargetPosition(inputTargetPosion, enemyHit2D);
     }
+    public void SetDefaultTargetPosition()
+    {
+        foreach (AbstractPartsController Parts in PartsList)
+        {
+            Parts.SetDefaultTargetPosition();
+        }
+    }
 }

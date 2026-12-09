@@ -75,12 +75,12 @@ public class RefineMouseInput : MonoBehaviour
         target = Camera.main.ScreenToWorldPoint(new Vector3(Input.mousePosition.x, Input.mousePosition.y, 10));
         if (isRockON)
         {
-            Cursor.SetCursor(RockONCursorImage, new Vector2(40, 40), CursorMode.Auto);
+            Cursor.SetCursor(RockONCursorImage, new Vector2(24, 24), CursorMode.Auto);
         }
         else
         {
             //カーソル変更処理
-            Cursor.SetCursor(NormalCursorImage, new Vector2(40, 40), CursorMode.Auto);
+            Cursor.SetCursor(NormalCursorImage, new Vector2(24, 24), CursorMode.Auto);
         }
         if (isRockONtrigger.Rising())
         {
@@ -440,16 +440,9 @@ public class RefineMouseInput : MonoBehaviour
                 }
                 ReDUMS.GetComponent<Rigidbody2D>().velocity = Vector3.zero;
                 */
-                List<CaptureObjInfo> CaptureObjInfoList = RePC.GetCaptureObjInfos();
                 StartCoroutine(PSAFBUIC.WreckInfoClose());
                 StartCoroutine(ReDUMS.ColliderAndSpriteProcess(0));
-                //座標決定、合体処理
-                //合体させるactivejointUnitがあるパーツの座標を取得
-                foreach (CaptureObjInfo part in CaptureObjInfoList)
-                {
-                    Debug.LogAssertion("WWW" + part.CaptureParts.gameObject.name + part.position + part.rotation.eulerAngles + RePUDMS.transform);
-                    Instantiate(part.CaptureParts.gameObject, part.position, part.rotation, RePUDMS.transform).GetComponent<ReversibleConnectionPartsController>().CaptureProcess();
-                }
+                RePUDMS.AttachParts(RePC.GetCaptureObjInfos());
                 //合体時に回復
                 RePUDMS.RepairMachine(ReDUMS.GetHP());
                 StartCoroutine(RePUDMS.SetUnitData());
@@ -537,16 +530,19 @@ public class RefineMouseInput : MonoBehaviour
         //{
         Debug.LogAssertion("MMMMM");
         purgePart_ISSelected = true;
-        PartSlot selectPart = PurgablePart_List[Math.Abs((int)purgeWheelInputWhenSelected % PurgablePart_List.Count())];
-        ReversibleConnectionPartsController RCPC = selectPart.GetPart() as ReversibleConnectionPartsController;
-        RCPC.GetActiveJointLink().PurgeProcess();
-        //}
-        //パージ対象選択モジュールから選択したパーツ参照を貰う
-        //ジョイントユニットを破壊（内部的に再生成処理を行う）
-        //パージ
-        //UIを非表示
-        purgePart_ISSelected = false;
-        StartCoroutine(RePUDMS.SetUnitData());
+        if (PurgablePart_List.Count > 0)
+        {
+            PartSlot selectPart = PurgablePart_List[Math.Abs((int)purgeWheelInputWhenSelected % PurgablePart_List.Count())];
+            ReversibleConnectionPartsController RCPC = selectPart.GetPart() as ReversibleConnectionPartsController;
+            RCPC.GetActiveJointLink().PurgeProcess();
+            //}
+            //パージ対象選択モジュールから選択したパーツ参照を貰う
+            //ジョイントユニットを破壊（内部的に再生成処理を行う）
+            //パージ
+            //UIを非表示
+            purgePart_ISSelected = false;
+            StartCoroutine(RePUDMS.SetUnitData());
+        }
         yield return null;
     }
     public void SetPlayer(GameObject Unit)

@@ -79,12 +79,12 @@ public class WeaponBase : MonoBehaviour
         {
             case GSetting.ObjTagName.PlayerWeapon1:
                 {
-                    spriteRenderer.color = Color.green;
+                    spriteRenderer.color = new Color(0.7f,1,0.7f);
                     break;
                 }
             case GSetting.ObjTagName.EnemyWeapon1:
                 {
-                    spriteRenderer.color = Color.red;
+                    spriteRenderer.color = new Color(1,0.7f,0.7f);;
                     break;
                 }
         }

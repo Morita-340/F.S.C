@@ -11,8 +11,15 @@ public class BoneController : EnemyUnitMoveManagementScript
     {
         base.Start();
         AEC = GetComponent<AugmentorEffectController>();
-        stateMachine = new StateMachine();
-        stateMachine.ChangeState(new BoneIdle(Player, transform, rb2d, ReEUAMS, stateMachine, AEC));
+        stateMachine = new StateMachine(
+            new BoneIdle(Player,this),
+            new BoneAttack(Player,this,ReEUAMS),
+            new SampleMoveState(Player,this),
+            new DiscoverState(Player,this),
+            new ForcedMove2PlayerState(Player,this),
+            new ChasePlayerState(Player,this)
+        );
+        stateMachine.ChangeState(stateMachine.idleState);
     }
 
     // Update is called once per frame
@@ -20,48 +27,44 @@ public class BoneController : EnemyUnitMoveManagementScript
     {
         base.Update();
         stateMachine.Update();
-        //プレイヤーを取得できなければ
-        if (Player == null)
-        {
-            stateMachine.ChangeState(new SampleIdle(Player,rb2d, this.transform,stateMachine,AEC));
-        }
     }
 }
 /// <summary>
 /// プレイヤー方向に近づく
 /// </summary>
-public class BoneIdle : SampleIdle
+public class BoneIdle : IdleState
 {
-    RefineEnemyUnitAttackManagementScript ReEUAMS;
-    public BoneIdle(GameObject Player, Transform myTransform, Rigidbody2D inputRb2d, RefineEnemyUnitAttackManagementScript inputReEUAMS, StateMachine stateMachine, AugmentorEffectController inputAEC)
-        : base(Player, inputRb2d, myTransform, stateMachine,inputAEC)
+    protected RefineEnemyUnitAttackManagementScript ReEUAMS;
+    /// <summary>
+    /// 法線方向に加速するスパン
+    /// </summary>
+    public BoneIdle(GameObject inputPlayer, EnemyUnitMoveManagementScript inputEumms)
+    : base(inputPlayer, inputEumms)
     {
-        ReEUAMS = inputReEUAMS;
+        randomTime = Random.Range(5, 10);
     }
     public override void Update()
     {
-        nowTime = Time.time % (idleTime + rotateTime + randomTime);
+        base.Update();
+        nowTime += Time.deltaTime;
+        nowTime %= (idleTime + rotateTime + randomTime);
         if (nowTime < idleTime)
         {
-            myRb2d.AddForce(myTransform.up * 1f);
-            AEC.MoveForward();
+            EUMMS.RandomMove();
+            EUMMS.RandomTurn();
         }
         else if (nowTime < idleTime + 0.5f)
         {
-            if (myRb2d.velocity.magnitude < 0.3f)
-            {
-                myRb2d.AddForce(-myTransform.up * 1f);
-                AEC.MoveBack();
+            EUMMS.AccelerateEnemy();
+        }
+        else if (nowTime < idleTime + rotateTime )
+        {
+            EUMMS.LookAt(Player.transform.position - EUMMS.transform.position);
+        }
+        if (EUMMS.DiscoverPlayer())
+            {   
+            stateMachine.ChangeState(stateMachine.attackState);
             }
-        }
-        else if (nowTime < idleTime + rotateTime - 0.5f)
-        {
-            LookAtPlayer();
-        }
-        else
-        {
-            stateMachine.ChangeState(new BoneAttack(Player, myTransform, myRb2d, ReEUAMS, stateMachine, AEC));
-        }
         
     }
 }
@@ -71,16 +74,14 @@ public class BoneIdle : SampleIdle
 public class BoneAttack : SampleAttackState
 {
     AugmentorEffectController AEC;
-    public BoneAttack(GameObject inputPlayer, Transform inputTransform, Rigidbody2D inputRb2D, RefineEnemyUnitAttackManagementScript inputReEUAMS, StateMachine inputStateMachine, AugmentorEffectController inputAEC) : base(inputPlayer, inputTransform, inputRb2D, inputReEUAMS, inputStateMachine)
-    {
-        AEC = inputAEC;
-    }
+    public BoneAttack(GameObject inputPlayer, EnemyUnitMoveManagementScript inputEumms, RefineEnemyUnitAttackManagementScript inputReEUAMS)
+    : base(inputPlayer, inputEumms,inputReEUAMS){}
     public override void Update()
     {
         base.Update();
-        if (nowTime > sideStepSpan - 0.01f)
+        if (nowTime > attackSpan - 0.01f)
         {
-            stateMachine.ChangeState(new BoneIdle(Player,myTransform,rb2D,ReEUAMS,stateMachine,AEC));
+            stateMachine.ChangeState(stateMachine.idleState);
         }
     }
 }

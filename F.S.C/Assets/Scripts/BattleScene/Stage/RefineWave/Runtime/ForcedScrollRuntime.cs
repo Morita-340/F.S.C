@@ -7,8 +7,6 @@ public class ForcedScrollRuntime : IWaveRuntime
 {
     [SerializeField, ReadOnly]
     float nowTime = 0;
-    [SerializeField, ReadOnly]
-    MainCameraController MCC;
     float scrollTime = 0;
     [SerializeField, ReadOnly]
     Vector2 scrollStartPos = Vector2.zero;
@@ -16,12 +14,19 @@ public class ForcedScrollRuntime : IWaveRuntime
     Vector2 scrollGoalPos = Vector2.zero;
     List<RefineEnemyUnitDestroyManagementScript> EnemyList;
     Vector3[] InstPosList;
-    public void InitialSetting(RefinePlayerUnitDestroyManagementScript inputRePUDMS, List<RefineEnemyUnitDestroyManagementScript> EUDMSList, Vector3[] inputInstPosList, float inputScrollTime)
+    public void InitialSetting(RefinePlayerUnitDestroyManagementScript inputRePUDMS,
+                            List<RefineEnemyUnitDestroyManagementScript> EUDMSList,
+                            Vector3[] inputInstPosList,
+                            PlayerMovableAreaInWave inputPMAIW,
+                            Bounds PostCombatFaseAreaBounds,
+                            Bounds CurrentCombatFaseAreaBounds,
+                            float inputScrollTime)
     {
         RePUDMS = inputRePUDMS;
         ReSpS = this.gameObject.AddComponent<RefineSpawnSystem>();
         EnemyList = EUDMSList;
         InstPosList = inputInstPosList;
+        Init(EUDMSList,inputPMAIW,PostCombatFaseAreaBounds,CurrentCombatFaseAreaBounds);
         initialSettingFlag = true;
         scrollTime = inputScrollTime < 0? 1:inputScrollTime;
     }
@@ -47,21 +52,21 @@ public class ForcedScrollRuntime : IWaveRuntime
         yield return StartCoroutine(MCC.MoveToScrollStartPos(StartPos, x => flowTime += x));
         //StartPosまで移動してもらったらGoalPosまでの移動開始
         StartCoroutine(MCC.MoveToScrollGoalPos(GoalPos, scrollTime));
-        RePUDMS.gameObject.GetComponent<PlayerUnitMoveManagementScript>().ScrollEnable((GoalPos - StartPos)/scrollTime);
+        //RePUDMS.gameObject.GetComponent<PlayerUnitMoveManagementScript>().ScrollEnable((GoalPos - StartPos)/scrollTime);
         while (nowTime < scheduledSpawnTimes)
         {
             //最短30秒ごと、最長scrollTime/4で生成を繰り返す
             foreach (RefineEnemyUnitDestroyManagementScript ReEUDMS in ReSpS.Spawn(RePUDMS.GetCombatPower(), EnemyList, InstPosList))
             {
                 //敵機のスクロール設定(挙動設定)
-                ReEUDMS.gameObject.GetComponent<EnemyUnitMoveManagementScript>().ScrollForce((GoalPos - StartPos).normalized);
+                //ReEUDMS.gameObject.GetComponent<EnemyUnitMoveManagementScript>().ScrollForce((GoalPos - StartPos).normalized);
                 SpawnedEnemyList.Add(ReEUDMS);
             }
             nowTime ++;
             yield return new WaitForSeconds(spawnSpan);
         }
         //自機のスクロール設定(挙動設定)解除
-        RePUDMS.gameObject.GetComponent<PlayerUnitMoveManagementScript>().ScrollDisable();
+        //RePUDMS.gameObject.GetComponent<PlayerUnitMoveManagementScript>().ScrollDisable();
         yield return new WaitForSeconds(scrollTime - scheduledSpawnTimes*spawnSpan <=0?0f:scrollTime - scheduledSpawnTimes*spawnSpan);
         //所定の位置にプレイヤーが移動するまで待つ（判定とプレイヤーがぶつかる場所が丁度画面真ん中になるよう調整された専用の当たり判定オブジェクトを用意）
         //※こうしないとスクロール時間が終了した途端にカメラがギュンッと動いてしまう＋次のウェーブ開始地点が想定エリア外になってしまう

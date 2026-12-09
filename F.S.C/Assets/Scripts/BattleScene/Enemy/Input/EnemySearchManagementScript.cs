@@ -1,4 +1,4 @@
-using System.Collections;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using FSCGeneral;
@@ -16,8 +16,7 @@ public class EnemySearchManagementScript : MonoBehaviour
     /// <summary>
     /// ソナーで発見した周囲のオブジェクトのリスト。重複が無いように格納することで処理を早める
     /// </summary>
-    private List<GameObject> DiscoveredObjectList = new List<GameObject>();
-    float timer = 0;
+    [SerializeField,ReadOnly]private List<GameObject> DiscoveredObjectList = new List<GameObject>();
     // Start is called before the first frame update
     void Start()
     {
@@ -34,13 +33,15 @@ public class EnemySearchManagementScript : MonoBehaviour
     }
     public void OnTriggerStay2D(Collider2D other){
         if(!isSetting){
-            if(other.gameObject.tag == GSetting.ObjTagName.PlayerUnit.ToString()){
-            timer += Time.deltaTime;
-            }
             //Debug.LogWarning(other.gameObject.name);
-            if(!SearchRader.InRange(other.transform.position)){
-                //Debug.LogWarning("AAAAAA");
-                return;}
+            if (!SearchRader.InRange(other.ClosestPoint(transform.position)))
+            {
+                if (DiscoveredObjectList.Contains(other.gameObject))
+                {
+                    DiscoveredObjectList.Remove(other.gameObject);
+                }
+                return;
+            }
             foreach(GameObject obj in DiscoveredObjectList){
                 //重複していないか確認 重複があるならスルー
                 if(other.transform.root == obj.transform.root){
@@ -49,23 +50,54 @@ public class EnemySearchManagementScript : MonoBehaviour
             }
             //このオブジェクトそのものを検知した場合もスルー
             if(other.transform.root == transform.root.gameObject){
-                //Debug.LogWarning("CCCCCCC");
                 return;}
-            if(other.tag == GSetting.ObjTagName.EnemyWeapon1.ToString()){
-                //Debug.LogWarning("DDDDDDD");
-                return;}
-            //リストに格納
-            DiscoveredObjectList.Add(other.transform.root.gameObject);
-            //リストをステートマシンに渡す
-            EUMMS.SetInputObjList(DiscoveredObjectList);
+            switch ((GSetting.ObjTagName)Enum.Parse(typeof(GSetting.ObjTagName), other!.transform.tag, true))
+                {
+                    case GSetting.ObjTagName.OutOfBattleArea:
+                    case GSetting.ObjTagName.GravityWall:
+                    {
+                        //リストに格納
+                        DiscoveredObjectList.Add(other.transform.gameObject);
+                        //リストをステートマシンに渡す
+                        EUMMS.SetInputObjList(DiscoveredObjectList);
+                        break;
+                    }
+                    case GSetting.ObjTagName.PlayerUnit:
+                    {
+                        //リストに格納
+                        DiscoveredObjectList.Add(other.transform.root.gameObject);
+                        //リストをステートマシンに渡す
+                        EUMMS.SetInputObjList(DiscoveredObjectList);
+                        break;
+                    }
+            }
         }
     }
     public void OnTriggerExit2D(Collider2D other){
-        if(!isSetting){
-        //検知したオブジェクトがリストにあるなら消去
-        DiscoveredObjectList.Remove(other.transform.root.gameObject);
-        //リストをステートマシンに渡す
-        EUMMS?.SetInputObjList(DiscoveredObjectList);}
+        if (!isSetting)
+        {
+            //検知したオブジェクトがリストにあるなら消去
+            switch ((GSetting.ObjTagName)Enum.Parse(typeof(GSetting.ObjTagName), other!.transform.tag, true))
+            {
+                case GSetting.ObjTagName.OutOfBattleArea:
+                case GSetting.ObjTagName.GravityWall:
+                    {
+                        //リストに格納
+                        DiscoveredObjectList.Remove(other.transform.gameObject);
+                        //リストをステートマシンに渡す
+                        EUMMS.SetInputObjList(DiscoveredObjectList);
+                        break;
+                    }
+                case GSetting.ObjTagName.PlayerUnit:
+                    {
+                        //リストに格納
+                        DiscoveredObjectList.Remove(other.transform.root.gameObject);
+                        //リストをステートマシンに渡す
+                        EUMMS.SetInputObjList(DiscoveredObjectList);
+                        break;
+                    }
+            }
+        }
     }
     public void DestroyRMM(){
         SearchRader.DestroyRMM();

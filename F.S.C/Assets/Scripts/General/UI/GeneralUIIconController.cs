@@ -5,10 +5,11 @@ using UnityEngine.EventSystems;
 /// <summary>
 /// ボタンを押すと音を出して反応するアイコンを制御できる
 /// </summary>
-public class GeneralUIIconController : MonoBehaviour , IPointerEnterHandler,IPointerExitHandler
+public class GeneralUIIconController : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
 {
+    protected bool cursolSelectAccepted = true;
     protected bool CursolSelected = false;
-    [SerializeField,ReadOnly]protected SoundController SCer;
+    [SerializeField, ReadOnly] protected SoundController SCer;
     // Start is called before the first frame update
     protected virtual void Start()
     {
@@ -21,11 +22,15 @@ public class GeneralUIIconController : MonoBehaviour , IPointerEnterHandler,IPoi
     }
     public virtual void OnPointerEnter(PointerEventData eventData)
     {
-        CursolSelected = true;
-        SCer.PlaySE(0);
+            CursolSelected = true;
+            SCer.PlaySE(0);
     }
     public virtual void OnPointerExit(PointerEventData eventData)
     {
         CursolSelected = false;
+    }
+    public void SetPointAccepted(bool flag)
+    {
+        cursolSelectAccepted = flag;
     }
 }

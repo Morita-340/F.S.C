@@ -7,37 +7,17 @@ using UnityEngine;
 /// </summary>
 public class PlayerUnitMoveManagementScript : AbstractUnitMoveManagementScript
 {
-    [SerializeField]
-    GameObject PlayerUnit;
-    [SerializeField, Range(0, 10)]
-    float turn_factor = 2;
-    [SerializeField, Range(1, 180)]
-    int maximum_turn_factor = 1;
-    private float angularVelocity = 1;
-    private float maximum_rotation = 0;
-    private float minimum_rotation = 0;
-    private float rotationOffset = 0;
-
-    [SerializeField, Range(0, 100)]
-    int drive_speed = 1;
-    /// <summary>
-    /// プレイヤーが減速するときの速度下限値
-    /// </summary>
-    [SerializeField, Range(0f, 11.4f)]
-    float drive_minimum_speed_factor = 1.5f;
-    /// <summary>
-    /// プレイヤーが加速するときの速度上限値
-    /// </summary>
-    [SerializeField, Range(0f, 20f)]
-    float drive_maximum_speed_factor = 1.5f;
-    float thisRotationZ;
     [SerializeField] bool Setting = false;
     [SerializeField] protected SoundController Scer;
     [SerializeField, ReadOnly] protected bool isAuto = false;
     [SerializeField, ReadOnly] protected bool isIgnited = false;
     [SerializeField, ReadOnly] protected bool notDrive = false;
-    [SerializeField, ReadOnly] protected bool isScrollMode = false;
     Vector2 ScrollVec = Vector2.zero;
+    /// <summary>
+    /// 子オブジェクト。めちゃデカい
+    /// </summary>
+    [SerializeField] Animator SpeedEffectAnimator;
+    [SerializeField] SpriteRenderer SpeedEffectSprite;
     /// <summary>
     /// 出撃演出時にはプレイヤーの操作を受け付けてほしくないので
     /// </summary>
@@ -45,10 +25,6 @@ public class PlayerUnitMoveManagementScript : AbstractUnitMoveManagementScript
     {
         notDrive = true;
     }
-    /// <summary>
-    /// これがtrueの間は旋回速度と加速度と最高速が上昇。それぞれの値は鹵獲したスラスターとその向きで決まる。もちろん最大値は存在する
-    /// </summary>
-    [SerializeField, ReadOnly] private bool isBoost = false;
     // Start is called before the first frame update
     void Awake()
     {
@@ -57,18 +33,41 @@ public class PlayerUnitMoveManagementScript : AbstractUnitMoveManagementScript
     }
 
     // Update is called once per frame
-    void Update()
+    protected override void Update()
     {
+        base.Update();
         if (!notDrive && !isAuto) { Manipulate(); }
-        else if (isIgnited) { AEC.IgniteBoost(); }
-        else if (isAuto) { AEC.MoveForward(); }
-        if (Input.GetKey(KeyCode.LeftShift)) { isBoost = true; }
-        else { isBoost = false; }
+        else if (isIgnited)
+        {
+            AEC.IgniteBoost();
+            BoosterIgniteBoost();
+        }
+        else if (isAuto)
+        {
+            AEC.MoveForward();
+            BoosterActivateToForward();
+        }
+        SpeedEffect();
     }
-    void FixedUpdate()
+    /// <summary>
+    /// スピードの可視化
+    /// 機体速度と再生速度を比例
+    /// 機体の向きに関わらず、機体速度方向に合わせる
+    /// 閾値以下の速度なら透明化
+    /// </summary>
+    private void SpeedEffect()
     {
-        if (!Setting && !isAuto && !notDrive && !isScrollMode && !knockBackInterval) Drive();
-        if (isScrollMode) ScrollDrive();
+        float velocityMag = rb2d.velocity.magnitude;
+        SpeedEffectAnimator.speed = velocityMag/drive_maximum_speed_factor;
+        SpeedEffectAnimator.transform.rotation = Quaternion.Euler(new Vector3(0, 0, Vector2.SignedAngle(new Vector2(0,1),rb2d.velocity)));
+        SpeedEffectSprite.color = (velocityMag < drive_maximum_speed_factor*0.3f)?
+            new Color(SpeedEffectSprite.color.r, SpeedEffectSprite.color.g, SpeedEffectSprite.color.b, 0)
+            :new Color(SpeedEffectSprite.color.r, SpeedEffectSprite.color.g, SpeedEffectSprite.color.b,velocityMag/drive_maximum_speed_factor);
+    }
+    protected override void FixedUpdate()
+    {
+        base.FixedUpdate();
+        if (!Setting && !isAuto && !notDrive && !knockBackInterval) Drive();
     }
     /// <summary>
     /// このオブジェクトを前後に動かす命令
@@ -80,7 +79,7 @@ public class PlayerUnitMoveManagementScript : AbstractUnitMoveManagementScript
         Vector2 forward = this.transform.up;
         if (Input.GetKey(KeyCode.S) && Input.GetKey(KeyCode.W))
         {
-            rb2d.velocity = Vector2.zero;
+            SpeedConvergence(Vector2.zero, 0.7f);
             AEC.PositionFix();
         }
         else if (Input.GetKey(KeyCode.S))
@@ -122,7 +121,7 @@ public class PlayerUnitMoveManagementScript : AbstractUnitMoveManagementScript
             }
             else
             {
-                AEC.MoveForward();
+                AEC.MoveForward();BoosterActivateToForward();
             }
         }
         else
@@ -136,218 +135,10 @@ public class PlayerUnitMoveManagementScript : AbstractUnitMoveManagementScript
             {
                 AEC.RightTurn();
             }
-            else { AEC.Idle(); }
-        }
-    }
-    /// <summary>
-    /// 正面方向へ加速する
-    /// </summary>
-    void Accelerate(Vector2 forward,Vector2 terminalVelocity)
-    {
-        float xMaxVec = drive_maximum_speed_factor + terminalVelocity.x;
-        float yMaxVec = drive_maximum_speed_factor + terminalVelocity.y;
-        float xMinVec = -drive_minimum_speed_factor - terminalVelocity.x;
-        float yMinVec = -drive_minimum_speed_factor - terminalVelocity.y;
-        if (isBoost)
-        {
-            //rb2d.velocity += forward * 0.3f * 正方向のスラスター個数による加速倍率;
-        }
-        else
-        {
-            rb2d.velocity += forward * 0.3f;
-        }
-        //閾値の範囲を超えれば
-        if (rb2d.velocity.x > xMaxVec  || rb2d.velocity.x < xMinVec || rb2d.velocity.y > yMaxVec || rb2d.velocity.y < yMinVec)
-        {
-            rb2d.velocity = new Vector2(forward.x * drive_maximum_speed_factor + terminalVelocity.x - 0.3f, forward.y * drive_maximum_speed_factor + terminalVelocity.y - 0.3f);
-            //rb2d.velocity -= forward * 0.4f;
-        }
-
-    }
-    /// <summary>
-    /// 正面方向への速度を減速する
-    /// </summary>
-    void Decelerate(Vector2 behind,Vector2 terminalVelocity)
-    {
-        float xMaxVec = drive_maximum_speed_factor + terminalVelocity.x;
-        float yMaxVec = drive_maximum_speed_factor + terminalVelocity.y;
-        float xMinVec = -drive_minimum_speed_factor - terminalVelocity.x;
-        float yMinVec = -drive_minimum_speed_factor - terminalVelocity.y;
-        if (isBoost)
-        {
-            //rb2d.velocity += behind * 0.3f * 逆方向のスラスター個数による加速倍率;
-        }
-        else
-        {
-            rb2d.velocity += behind * 0.3f;
-        }
-        //閾値の範囲を超えれば
-        if (rb2d.velocity.x > xMaxVec  || rb2d.velocity.x < xMinVec || rb2d.velocity.y > yMaxVec || rb2d.velocity.y < yMinVec)
-        {
-            rb2d.velocity = new Vector2(behind.x * drive_minimum_speed_factor - terminalVelocity.x + 0.3f, behind.y * drive_minimum_speed_factor - terminalVelocity.y + 0.3f);
-            //rb2d.velocity -= behind * 0.4f;
-        }
-    }
-    /// <summary>
-    /// 速度が引数の値に少しずつ収束していく
-    /// </summary>
-    /// <param name="terminalVelocity">終端速度</param>
-    /// <param name="inputAcceleration">加速度。振り向き時の減速度合いが上がり、スクロール時のかくつきが高くなる。場面に応じて調整必須</param>
-    void SpeedConvergence(Vector2 terminalVelocity,float inputAcceleration)
-    {
-        //加速度。これはデフォルト値
-        float acceleration = 0.1f;
-        acceleration = inputAcceleration;
-        if (terminalVelocity.x > rb2d.velocity.x)
-        {
-            rb2d.velocity += new Vector2(acceleration, 0);
-        }
-        else
-        {
-            rb2d.velocity -= new Vector2(acceleration, 0);
-        }
-        if (terminalVelocity.y > rb2d.velocity.y)
-        {
-            rb2d.velocity += new Vector2(0,acceleration);
-        }
-        else
-        {
-            rb2d.velocity -= new Vector2(0,acceleration);
-        }
-    }
-    void ScrollDrive()
-    {
-        Vector2 forward = this.transform.up;
-        float rot = Vector3.Angle(ScrollVec, forward);
-        Debug.LogAssertion("WWW"+rot);
-        //スクロール方向を向いている
-        if (rot < 70)
-        {         
-            if (Input.GetKey(KeyCode.S) && Input.GetKey(KeyCode.W))
-            {
-                rb2d.velocity = Vector2.zero;
-                AEC.PositionFix();
-            }
-            else if (Input.GetKey(KeyCode.S))
-            {
-                Decelerate(-forward, ScrollVec);
-                if (Input.GetKeyDown(KeyCode.S))
-                {
-                    //ブースト音
-                    Scer.PlaySE(1);
-                }
-                if (Input.GetKey(KeyCode.A))
-                {
-                    AEC.MoveBackRight();
-                }
-                else if (Input.GetKey(KeyCode.D))
-                {
-                    AEC.MoveBackLeft();
-                }
-                else
-                {
-                    AEC.MoveBack();
-                }
-            }
-            else if (Input.GetKey(KeyCode.W))
-            {
-                Accelerate(forward, ScrollVec);
-                if (Input.GetKeyDown(KeyCode.W))
-                {
-                    //ブースト音
-                    Scer.PlaySE(1);
-                }
-                if (Input.GetKey(KeyCode.A))
-                {
-                    AEC.MoveForwardLeft(1.5f);
-                }
-                else if (Input.GetKey(KeyCode.D))
-                {
-                    AEC.MoveForwardRight(1.5f);
-                }
-                else
-                {
-                    AEC.MoveForward(1.5f);
-                }
-            }
             else
             {
-                if (Input.GetKey(KeyCode.A))
-                {
-                    AEC.LeftTurn();
-                }
-                else if (Input.GetKey(KeyCode.D))
-                {
-                    AEC.RightTurn();
-                }
-                else {AEC.MoveForward();}
-                SpeedConvergence(ScrollVec,0.1f);
-                Scer.FadeSE();
-            }
-        }
-        //スクロール方向に対して後ろ向き
-        else
-        {
-            SpeedConvergence(Vector2.zero,0.5f);            
-            if (Input.GetKey(KeyCode.S) && Input.GetKey(KeyCode.W))
-            {
-                rb2d.velocity = Vector2.zero;
-                AEC.PositionFix();
-            }
-            else if (Input.GetKey(KeyCode.S))
-            {
-                Decelerate(-forward, Vector2.zero);
-                if (Input.GetKeyDown(KeyCode.S))
-                {
-                    //ブースト音
-                    Scer.PlaySE(1);
-                }
-                if (Input.GetKey(KeyCode.A))
-                {
-                    AEC.MoveBackRight();
-                }
-                else if (Input.GetKey(KeyCode.D))
-                {
-                    AEC.MoveBackLeft();
-                }
-                else
-                {
-                    AEC.MoveBack();
-                }
-            }
-            else if (Input.GetKey(KeyCode.W))
-            {
-                Accelerate(forward, Vector2.zero);
-                if (Input.GetKeyDown(KeyCode.W))
-                {
-                    //ブースト音
-                    Scer.PlaySE(1);
-                }
-                if (Input.GetKey(KeyCode.A))
-                {
-                    AEC.MoveForwardLeft();
-                }
-                else if (Input.GetKey(KeyCode.D))
-                {
-                    AEC.MoveForwardRight();
-                }
-                else
-                {
-                    AEC.MoveForward();
-                }
-            }
-            else
-            {
-                if (Input.GetKey(KeyCode.A))
-                {
-                    AEC.LeftTurn();
-                }
-                else if (Input.GetKey(KeyCode.D))
-                {
-                    AEC.RightTurn();
-                }
-                else { AEC.Idle(); }
-                Scer.FadeSE();
+                AEC.Idle();
+                BoosterIdle();
             }
         }
     }
@@ -382,46 +173,6 @@ public class PlayerUnitMoveManagementScript : AbstractUnitMoveManagementScript
         }
     }
     /// <summary>
-    /// 正面右方向に旋回する
-    /// </summary>
-    void LeftTurn()
-    {
-        float left_miximum_rotation = maximum_rotation - 182;
-        if (left_miximum_rotation <= thisRotationZ && thisRotationZ <= maximum_rotation)
-        {
-            if (isBoost)
-            {
-                //angularVelocity += turn_factor * turn_factor * 左向きに取り付けたスラスター個数による旋回倍率;
-            }
-            else
-            {
-                angularVelocity += turn_factor * turn_factor;
-            }
-            PlayerUnit.transform.Rotate(0, 0, 1 * angularVelocity * Time.deltaTime);
-        }
-        //Debug.Log("PUMMS" + left_miximum_rotation + " " + thisRotationZ + " " + maximum_rotation + "g" + PlayerUnit.transform.rotation.eulerAngles.z);
-    }
-    /// <summary>
-    /// 正面左方向に旋回する
-    /// </summary>
-    void RightTurn()
-    {
-        float right_miximum_rotation = minimum_rotation + 182;
-        if (minimum_rotation <= thisRotationZ && thisRotationZ <= right_miximum_rotation)
-        {
-            if (isBoost)
-            {
-                //angularVelocity += turn_factor * turn_factor * 右向きに取り付けたスラスター個数による旋回倍率;
-            }
-            else
-            {
-                angularVelocity += turn_factor * turn_factor;
-            }
-            PlayerUnit.transform.Rotate(0, 0, -1 * angularVelocity * Time.deltaTime);
-        }
-        Debug.Log("PUMMS" + minimum_rotation + " " + thisRotationZ + " " + right_miximum_rotation + "g" + PlayerUnit.transform.rotation.eulerAngles.z);
-    }
-    /// <summary>
     /// ステージ入場時の演出用・強制スクロール時の画面外出た時
     /// </summary>
     public void AutoPilot(int PilotMode)
@@ -434,12 +185,16 @@ public class PlayerUnitMoveManagementScript : AbstractUnitMoveManagementScript
                     isAuto = true;
                     Scer.PlaySE(1, true);
                     float igniteVelocity = 0;
-                    while (rb2d.velocity.y < drive_maximum_speed_factor + 10)
+                    takeOff = true;
+                    while (rb2d.velocity.y < drive_maximum_speed_factor)
                     {
                         igniteVelocity += 0.3f;
                         rb2d.velocity = new Vector2(0, igniteVelocity);
                         AEC.MoveForward();
+                        BoosterActivateToForward();
                     }
+                    internalVelocity =  new Vector2(0, drive_maximum_speed_factor);
+                    takeOff = false;
                     break;
                 }
             //逆噴射によるブレーキ
@@ -471,16 +226,26 @@ public class PlayerUnitMoveManagementScript : AbstractUnitMoveManagementScript
                 {
                     isAuto = true;
                     Scer.PlaySE(1, true);
-                    float igniteVelocity = 0;
                     float currentTime = 0;
                     while (currentTime < 8)
                     {
                         currentTime += Time.deltaTime;
                         Accelerate(transform.up,Vector2.zero);
                         AEC.MoveForward();
+                        BoosterActivateToForward();
                     }
                     break;
                 }
+            //機体自体は止まるが、操作は利かないし走査線は表示し続けて移動していると誤魔化す（開始演出のテキスト再生中）
+            case 5:
+                {
+                    isAuto = true;
+                    internalVelocity = Vector2.zero;
+                    //走査線は表示し続ける
+
+                    
+                    break;
+            }
             default: { break; }
         }
     }
@@ -492,12 +257,14 @@ public class PlayerUnitMoveManagementScript : AbstractUnitMoveManagementScript
         {
             //アフターバーナーちょび点火
             AEC.MoveForward(0.4f);
+            BoosterActivateToForward(0.4f);
             time += Time.deltaTime;
         }
         yield return null;
     }
     public IEnumerator TakeOFF()
     {
+        takeOff = true;
         float Yvelocity = 0.001f;
         //一瞬だけアフターバーナーを細長く伸ばして最大サイズに戻す
         //指数関数的に加速。演出優先なので最高速上限は無視
@@ -518,6 +285,8 @@ public class PlayerUnitMoveManagementScript : AbstractUnitMoveManagementScript
             rb2d.velocity = new Vector2(rb2d.velocity.x, Yvelocity * Yvelocity);
             yield return new WaitForSeconds(0.2f);
         }
+        //}
+        rb2d.velocity = new Vector2(rb2d.velocity.x, 0);
         //1秒経ったら終了
         yield return new WaitForSeconds(1f);
         Scer.FadeSE();
@@ -534,15 +303,5 @@ public class PlayerUnitMoveManagementScript : AbstractUnitMoveManagementScript
     public float GetMaximumSpeed()
     {
         return drive_maximum_speed_factor;
-    }
-    public void ScrollEnable(Vector2 inputScrollVec)
-    {
-        ScrollVec = inputScrollVec;
-        isScrollMode = true;
-    }
-    public void ScrollDisable()
-    {
-        rb2d.velocity *= 0.3f;
-        isScrollMode = false;
     }
 }

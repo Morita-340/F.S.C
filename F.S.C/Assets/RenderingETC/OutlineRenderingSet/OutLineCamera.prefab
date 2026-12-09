@@ -10,7 +10,6 @@ GameObject:
   m_Component:
   - component: {fileID: 4010502346586707094}
   - component: {fileID: 215564256525799910}
-  - component: {fileID: 7995584171527172957}
   - component: {fileID: 7437990641574675188}
   m_Layer: 0
   m_Name: OutLineCamera
@@ -85,14 +84,6 @@ Camera:
   m_OcclusionCulling: 1
   m_StereoConvergence: 10
   m_StereoSeparation: 0.022
---- !u!81 &7995584171527172957
-AudioListener:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4899725101046652200}
-  m_Enabled: 1
 --- !u!114 &7437990641574675188
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -105,3 +96,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bc5da157cc3d2774b9bb359bf84561c9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  MainCamera: {fileID: 0}

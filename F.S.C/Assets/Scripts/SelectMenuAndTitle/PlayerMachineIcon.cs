@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using FSCGeneral;
 using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -7,7 +8,7 @@ using UnityEngine.EventSystems;
 public class PlayerMachineIcon : PushableIcon
 {
     private BodyFlag bodyFlag;
-    [SerializeField,ReadOnly]
+    [SerializeField, ReadOnly]
     private PlayerMachineDisplayManager PMDM;
     public PlayerMachineIcon Initialize(BodyFlag inputBodyFlag, PlayerMachineDisplayManager inputPMDM)
     {
@@ -35,5 +36,10 @@ public class PlayerMachineIcon : PushableIcon
     {
         base.OnPointerEnter(eventData);
         PMDM.SetPointedBodyFlag(bodyFlag);
+    }
+    public override void OnPointerExit(PointerEventData eventData)
+    {
+        base.OnPointerExit(eventData);
+        PMDM.SetPointedBodyFlag(null);
     }
 }

@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: StageRefineTest
   m_EditorClassIdentifier: 
   WaveDataList:
+  - {fileID: 11400000, guid: 63aab333fbf89e84cb118694a690d3d2, type: 2}
   - {fileID: 11400000, guid: 1aa7e639833fb4a41b0954b2e51aff52, type: 2}
   - {fileID: 11400000, guid: ef1fa5347385f6c4fb4706ea8d876bde, type: 2}
   StageName: "\u30B9\u30C6\u30FC\u30B8\u6539\u4FEE\u7248\u30C6\u30B9\u30C8"
@@ -22,3 +23,21 @@ MonoBehaviour:
   afterClearedLastMovePos: {x: 0, y: 100, z: 0}
   StageAlreadyCleared: 0
   scene: 6
+  StartText: {fileID: 4900000, guid: baf9330f5f61ef449afcc5bb2c0fc184, type: 3}
+  WaveTextList:
+  - {fileID: 4900000, guid: 4f55cac349b6a474eb0d3867266ea265, type: 3}
+  - {fileID: 4900000, guid: bbe1a95499bde0f4da1519cf771f6059, type: 3}
+  - {fileID: 4900000, guid: cc929ddf49fe19641a0f9e5a6cf0e4b3, type: 3}
+  ClearText: {fileID: 4900000, guid: e31aebd14b896bb44ae4178dbe0e1e15, type: 3}
+  StartPerformanceA: {fileID: 11400000, guid: 2e6d9bc11258b7142b2da94e6b43fd33, type: 2}
+  StartPerformanceB: {fileID: 11400000, guid: 9d877e637785ea74ca05c3ef670c0c84, type: 2}
+  WavePerformanceS:
+  - {fileID: 11400000, guid: deffc8c45c415f543bc21456fb83aded, type: 2}
+  - {fileID: 11400000, guid: 42481b8da635b0541bb1dbb72e4ebe8e, type: 2}
+  - {fileID: 11400000, guid: ebd112ec7cad8d2478893bb8f1b67661, type: 2}
+  ClearPerformance: {fileID: 11400000, guid: c9b0120498bc9534b8eddd83f984fb4b, type: 2}
+  LargeAsteroids: []
+  MiddleAsteroids: []
+  SmallAsteroids: []
+  AbandonedWreckage: []
+  AbandonedColony: {fileID: 0}

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System;
 using UnityEngine;
 using FSCGeneral;
+using System.Linq;
 
 public class CoreBase : AttackUnit
 {
@@ -12,6 +13,8 @@ public class CoreBase : AttackUnit
     [SerializeField]
     protected CoreEffectManager CEM;
     protected GameObject ReactorEffectPool;
+    [SerializeField] OutDisplayBoundsMarker ODBM;
+    private Plane[] planes = new Plane[6];
     protected override void Awake()
     {
         base.Awake();
@@ -28,7 +31,23 @@ public class CoreBase : AttackUnit
     // Update is called once per frame
     protected override void Update()
     {
+        //Debug.LogAssertion("GGGG^^"+Camera.main.aspect +" "+Screen.height+" "+Screen.width+""+spriteRenderer.isVisible+" "+transform.root.name+" "+Camera.allCameras.Length);
+        //画面外なら画面外マーカーは常に回転角0で表示。
+        // 当初SpriteRenderer.isVisibleで画面内外の判別を考えていたが、RenderTexture用カメラを実装しているがゆえに画面外であることを適切に判別できないので、GeoMetryUtilityを使用
+        if (!IsVisibleFrom(Camera.main,spriteRenderer) && tag == GSetting.ObjTagName.EnemyUnit.ToString())
+        {
+            ODBM.gameObject.SetActive(true);
+        }
+        else
+        {
+            ODBM?.gameObject.SetActive(false);
+        }
         base.Update();
+    }
+    private bool IsVisibleFrom(Camera cam, Renderer r)
+    {
+        GeometryUtility.CalculateFrustumPlanes(cam, planes);
+        return GeometryUtility.TestPlanesAABB(planes, r.bounds);
     }
     /// <summary>
     /// 分離回数が一定値を超えた際に強制的に撃破させるpublic処理。ゲームのテンポ向上を目的とする
@@ -37,9 +56,9 @@ public class CoreBase : AttackUnit
     {
         if (this.gameObject.tag == GSetting.ObjTagName.EnemyUnit.ToString())
         {
-            CEM.ExplosionActive(true);
-            FR.DestroyRMM();
-            DestroyCore();
+            //CEM.ExplosionActive(true);
+            //FR.DestroyRMM();
+            //DestroyCore();
         }
     }
     /// <summary>
@@ -47,6 +66,7 @@ public class CoreBase : AttackUnit
     /// </summary>
     protected override void DestroyUnit()
     {
+        Debug.LogWarning("AAACore"+name);
         if (!ReAUDMS.GetIsDead())
         {
             CEM.ExplosionActive(true);
@@ -59,6 +79,8 @@ public class CoreBase : AttackUnit
             this.gameObject.transform.root.gameObject.SetActive(false);
             }
         else{
+        RefineEnemyUnitDestroyManagementScript ReEUDMS = ReAUDMS as RefineEnemyUnitDestroyManagementScript;
+        ReEUDMS.DestroyUnitWhenCoreDestroy();
         StartCoroutine(DestroyObj());
         }
         ReAUDMS.IsDead();
@@ -67,7 +89,7 @@ public class CoreBase : AttackUnit
         APC.DeleteAllRangeMesh();
         FM.DeleteData(ThisUnitData);
         yield return new WaitForSeconds(0.3f);
-        DestroyImmediate(this.gameObject.transform.root.gameObject);
+        Destroy(this.gameObject.transform.root.gameObject);
     }
     public bool InCoreRange(Vector3 TargetPositon){
         return FR.InRange(TargetPositon);

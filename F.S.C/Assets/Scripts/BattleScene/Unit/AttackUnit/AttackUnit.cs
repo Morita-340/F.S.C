@@ -13,14 +13,17 @@ public class AttackUnit : UnitBase
     protected LineRenderer lineRenderer;
     [SerializeField, ReadOnly] protected Vector3 targetPosition = new Vector3(0, 0, 0);
     protected Vector3[] positions = new Vector3[] { };
+    /// <summary>
+    /// 画面内のマーカー
+    /// </summary>
+    [SerializeField]private GameObject InDisplayBoundsMarker;
     [SerializeField]
     protected bool isHoming = false;
     protected RaycastHit2D enemyHit2D;
-    public bool SetTargetPosition(Vector3 inputTargetPosition, RaycastHit2D inputEnemyHit2D)
+    public bool SetTargetPosition(Vector3 inputTargetPosition)
     {
         targetPosition = inputTargetPosition;
-        enemyHit2D = inputEnemyHit2D;
-        return FR.InRockONRange(targetPosition) && enemyHit2D && isHoming == true;
+        return FR.InRockONRange(targetPosition)  && isHoming == true;
     }
     /// <summary>
     /// AUAMS→AttackUnitの攻撃処理がすべての子オブジェクトに対して同時に行われているので、AttackUnit側で攻撃タイミングをずらすことで、弾幕を張ることができ、弾を当てやすくなる
@@ -86,6 +89,16 @@ public class AttackUnit : UnitBase
     // Update is called once per frame
     protected override void Update()
     {
+        //画面内なら画面内マーカーは常に回転角0で表示
+        if (spriteRenderer.isVisible && tag == GSetting.ObjTagName.EnemyUnit.ToString())
+        {
+            InDisplayBoundsMarker?.SetActive(true);
+            InDisplayBoundsMarker.transform.rotation = Quaternion.Euler(Vector3.zero);
+        }
+        else
+        {
+            InDisplayBoundsMarker?.SetActive(false);
+        }
         //射程内
         if (FR.InRange(targetPosition))
         {
@@ -142,13 +155,13 @@ public class AttackUnit : UnitBase
             WeaponLook(InstWeapon, TargetPosition);
             //if (FR.InRockONRange(targetPosition) && isHoming)
             Vector2 weaponVelocity = (Vector2)FR.GetTargetDelta() * 10 * NormalWeapon.GetVelocityEfficiency() + thisVelocity * 0.3f;
-            //ロックオン射程内
-            if (FR.InRockONRange(targetPosition) && enemyHit2D && isHoming)
-            {
-                Debug.LogWarning("WWW");
-                //InstWeapon.SetHoming(enemyHit2D.collider?.gameObject);
-                weaponVelocity *= 4;
-            }
+            ////ロックオン射程内
+            //if (FR.InRockONRange(targetPosition) && enemyHit2D && isHoming)
+            //{
+            //    Debug.LogWarning("WWW");
+            //    //InstWeapon.SetHoming(enemyHit2D.collider?.gameObject);
+            //    weaponVelocity *= 4;
+            //}
             yield return new WaitForSeconds(attackTimeOffset);
             switch ((GSetting.ObjTagName)Enum.Parse(typeof(GSetting.ObjTagName), this.gameObject.tag, true))
             {
@@ -158,7 +171,7 @@ public class AttackUnit : UnitBase
                     }
                 case GSetting.ObjTagName.EnemyUnit:
                     {
-                        weaponVelocity = 0.7f * weaponVelocity;
+                        //weaponVelocity = 0.7f * weaponVelocity;
                         break;
                     }
                 default: break;

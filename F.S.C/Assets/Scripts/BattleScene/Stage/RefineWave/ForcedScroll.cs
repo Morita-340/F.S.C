@@ -21,11 +21,18 @@ public class ForcedScroll : RefineWaveData,ScrollWaveIF
     [SerializeField, Range(1f, 60f)]
     float scrollTime = 30f;
     //色んなルール（変数）を記述
-    public override IWaveRuntime InitialSetting(RefineBattleSceneFlowManager ReBSFM, RefinePlayerUnitDestroyManagementScript inputRePUDMS)
+    public override IWaveRuntime InitialSetting(RefineBattleSceneFlowManager ReBSFM, RefinePlayerUnitDestroyManagementScript inputRePUDMS,MainCameraController MCC,PlayerMovableAreaInWave PMAIW)
     {
         FSRT = ReBSFM.gameObject.AddComponent<ForcedScrollRuntime>();
         waveRuntime = FSRT;
-        FSRT.InitialSetting(inputRePUDMS, instantiableEnemyList, GetSelectedWaveShapePreset(),scrollTime);
+        FSRT.InitialSetting(inputRePUDMS,
+                            instantiableEnemyList,
+                            GetSelectedWaveShapePreset(),
+                            PMAIW,
+                            PostCombatFaseAreaBounds,
+                            CurrentCombatFaseAreaBounds,
+                            scrollTime);
+        waveRuntime.CameraFocusObject(CameraFocus,MCC);
         return FSRT;
     }
     public void SetMCC(MainCameraController inputMCC)

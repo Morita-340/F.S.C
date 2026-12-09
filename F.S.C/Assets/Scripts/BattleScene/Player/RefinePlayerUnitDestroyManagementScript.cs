@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using FSCGeneral;
@@ -23,6 +24,10 @@ public class PartSlot
     {
         return integrated;
     }
+    public PassiveJointUnit GetPassiveJointUnit()
+    {
+        return passiveJointUnit;
+    }
     public PartConnectToUI_IF GetPart()
     {
         PartConnectToUI_IF part = null;
@@ -34,7 +39,8 @@ public class PartSlot
             }
             else
             {
-                part = passiveJointUnit.GetJointedAnotherPart() as PartConnectToUI_IF;
+                APC = passiveJointUnit.GetJointedAnotherPart();
+                part = APC as PartConnectToUI_IF;
             }
         }
         else
@@ -42,6 +48,11 @@ public class PartSlot
             part = null;
         }
         return part;
+    }
+    public bool PartNullCheck()
+    {
+        GetPart();
+        return APC == null;
     }
     public void ReloadSlot()
     {
@@ -110,6 +121,11 @@ public class RefinePlayerUnitDestroyManagementScript : RefineAbstractUnitDestroy
     private bool touchDamageInterval = false;
     [SerializeField]//挙動把握のためにシリアル化
     protected MachineStatusHUDController MSHUDC;
+    protected Action<float> HPGuargeChangeAction;
+    public void SetHPGuargeAction(Action<float> action)
+    {
+        HPGuargeChangeAction = action;
+    }
     public void SetMSHUDC(MachineStatusHUDController MSHUDC)
     {
         this.MSHUDC = MSHUDC;
@@ -137,6 +153,12 @@ public class RefinePlayerUnitDestroyManagementScript : RefineAbstractUnitDestroy
         dir8partSlots[7] = frontRightSlot;
         base.Awake();
     }
+    protected override void Start()
+    {
+        base.Start();
+        HPGuargeChangeAction?.Invoke((float)primeUnitsHP / (float)initPrimeUnitHP);
+
+    }
     public override IEnumerator SetUnitData()
     {
         childObjTagName = GSetting.ObjTagName.PlayerUnit;
@@ -146,16 +168,16 @@ public class RefinePlayerUnitDestroyManagementScript : RefineAbstractUnitDestroy
         {
             partSlot.ReloadSlot();
         }
-        MSHUDC.SetPart(dir8partSlots);
+        MSHUDC?.SetPart(dir8partSlots);
     }
     protected override void Update()
     {
         base.Update();
         foreach (AbstractPartsController abParts in PartsList)
         {
-            Debug.LogAssertion(abParts.name);
+            //Debug.LogAssertion(abParts.name);
         }
-        Debug.LogAssertion($"ReAUAMS.PartsList hash: {PartsList.GetHashCode()}");
+        //Debug.LogAssertion($"ReAUAMS.PartsList hash: {PartsList.GetHashCode()}");
     }
     public List<Vector3> GetAllEmptyPassiveJointSPositionList()
     {
@@ -201,12 +223,13 @@ public class RefinePlayerUnitDestroyManagementScript : RefineAbstractUnitDestroy
     /// <summary>
     /// 無敵時間なら被弾しない
     /// </summary>
-    /// <param name="decreaseValue">ダメージによるHP減少量</param>
-    public override void DecreasePrimeUnitsHP(int decreaseValue, bool unitToUnitTouchDamageMode, float interval, bool ratio)
+    /// <param name="inputDecreaseValue">ダメージによるHP減少量</param>
+    public override void DecreasePrimeUnitsHP(int inputDecreaseValue, bool unitToUnitTouchDamageMode, float interval, bool ratio)
     {
         if (invincible)
         {
-
+            //無敵
+            Debug.LogAssertion("GGGGB");
         }
         else
         {
@@ -215,25 +238,38 @@ public class RefinePlayerUnitDestroyManagementScript : RefineAbstractUnitDestroy
             {
                 if (touchDamageInterval)
                 {
-
+                    Debug.LogAssertion("GGGGA");
                 }
                 else
                 {
-                    StartCoroutine(TemporaryTouchDamageInvincibility(decreaseValue, unitToUnitTouchDamageMode, interval, ratio));
+                    StartCoroutine(TemporaryTouchDamageInvincibility(inputDecreaseValue, unitToUnitTouchDamageMode, interval, ratio));
+                    Debug.LogAssertion("GGGGG");
                 }
             }
-            else
+            else//衝突ダメのインターバル無し
             {
-                base.DecreasePrimeUnitsHP(decreaseValue, unitToUnitTouchDamageMode, interval, ratio);
+                base.DecreasePrimeUnitsHP(inputDecreaseValue, unitToUnitTouchDamageMode, interval, ratio);
+                HPGuargeChangeAction.Invoke((float)primeUnitsHP / (float)initPrimeUnitHP);
                 //一定時間無敵になる
                 StartCoroutine(TemporaryInvincibility(0.1f));
+                Debug.LogAssertion("GGGGC");
             }
         }
     }
-    private IEnumerator TemporaryTouchDamageInvincibility(int decreaseValue, bool unitToUnitTouchDamageMode, float interval, bool ratio)
+    /// <summary>
+    /// 一定時間接触ダメージだけ無敵
+    /// </summary>
+    /// <param name="inputDecreaseValue"></param>
+    /// <param name="unitToUnitTouchDamageMode"></param>
+    /// <param name="interval"></param>
+    /// <param name="ratio"></param>
+    /// <returns></returns>
+    private IEnumerator TemporaryTouchDamageInvincibility(int inputDecreaseValue, bool unitToUnitTouchDamageMode, float interval, bool ratio)
     {
         touchDamageInterval = true;
-        base.DecreasePrimeUnitsHP(decreaseValue, unitToUnitTouchDamageMode, interval, ratio);
+        base.DecreasePrimeUnitsHP(inputDecreaseValue, unitToUnitTouchDamageMode, interval, ratio);
+        Debug.LogAssertion("GGGGD");
+        HPGuargeChangeAction.Invoke((float)primeUnitsHP / (float)initPrimeUnitHP);
         yield return new WaitForSeconds(interval);
         touchDamageInterval = false;
     }
@@ -275,6 +311,7 @@ public class RefinePlayerUnitDestroyManagementScript : RefineAbstractUnitDestroy
         {
             primeUnitsHP = val;
         }
+        HPGuargeChangeAction.Invoke((float)primeUnitsHP / (float)initPrimeUnitHP);
     }
     public int GetAttackPower()
     {

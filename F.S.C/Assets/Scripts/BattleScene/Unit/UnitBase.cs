@@ -23,7 +23,10 @@ public class UnitBase : MonoBehaviour
     [SerializeField, Range(-180f, 180f)]
     protected float offsetRotation = 0;
     /// <summary>
-    /// 素体のユニットであるかを判別する。インスペクターで予め設定する。プレイ中は一切変えない
+    /// 素体のユニットであるかを判別する。
+    /// インスペクターで予め設定する。プレイ中は一切変えない。
+    /// 自機は全てこれ＝合体するほど当たり判定を広くしたいから。
+    /// 敵機はコア周りがこれ＝当たり所が悪くてコアの1マスのユニットだけが残ってしまうと見つけることも当てることも困難で爽快感に欠けるため、コアの当たり判定を広くする目的で使用
     /// </summary>
     [SerializeField]
     protected bool isPrime = false;
@@ -63,6 +66,27 @@ public class UnitBase : MonoBehaviour
     private RectTransform uiRectTransform;
     [SerializeField, ReadOnly] protected SoundController SCer;
     private AbstractUnitMoveManagementScript AUMMS;
+    /// <summary>
+    /// 攻撃ヒット時のエフェクト。子オブジェクトを取得
+    /// </summary>
+    [SerializeField] private Animator HitEffectAnimator;
+    /// <summary>
+    /// 周囲のユニット破壊後のスパークエフェクト。子オブジェクトを取得
+    /// </summary>
+    [SerializeField] private Animator UpperSparkEffectAfterSurroundUnitDestroyedAnimator;
+    /// <summary>
+    /// 周囲のユニット破壊後のスパークエフェクト。子オブジェクトを取得
+    /// </summary>
+    [SerializeField] private Animator DownerSparkEffectAfterSurroundUnitDestroyedAnimator;
+    /// <summary>
+    /// 周囲のユニット破壊後のスパークエフェクト。子オブジェクトを取得
+    /// </summary>
+    [SerializeField] private Animator RightSparkEffectAfterSurroundUnitDestroyedAnimator;
+    /// <summary>
+    /// 周囲のユニット破壊後のスパークエフェクト。子オブジェクトを取得
+    /// </summary>
+    [SerializeField] private Animator LeftSparkEffectAfterSurroundUnitDestroyedAnimator;
+    private Coroutine HitEffectCoroutine;
     public UnitData GetThisUnitData()
     {
         return ThisUnitData;
@@ -133,7 +157,7 @@ public class UnitBase : MonoBehaviour
         SCer = GetComponent<SoundController>();
         thisGameObject = this.gameObject;
         thisUnit = this;
-        ThisUnitData = new UnitData(thisUnit, (int)shapeType, isPrime);
+        ThisUnitData = new UnitData(thisUnit, (int)shapeType, isPrime,UpperSparkEffectAnimationActive,DownerSparkEffectAnimationActive,RightSparkEffectAnimationActive,LeftSparkEffectAnimationActive);
         FM.UnitList.Add(ThisUnitData);
         attackEfficiency = 1;
         if (this.tag == GSetting.ObjTagName.PlayerUnit.ToString()
@@ -153,6 +177,10 @@ public class UnitBase : MonoBehaviour
         spriteRenderer = this.gameObject.GetComponent<SpriteRenderer>();
         MainCamera = GameObject.Find("Main Camera").GetComponent<MainCameraController>();
         GetAdjacentObjLink(tag);//RegistData()に格納するとなぜか動かなくなるので注意
+        UpperSparkEffectAfterSurroundUnitDestroyedAnimator  ?.gameObject.SetActive(false);
+        DownerSparkEffectAfterSurroundUnitDestroyedAnimator ?.gameObject.SetActive(false);
+        RightSparkEffectAfterSurroundUnitDestroyedAnimator  ?.gameObject.SetActive(false);
+        LeftSparkEffectAfterSurroundUnitDestroyedAnimator   ?.gameObject.SetActive(false);
     }
     protected virtual void GetAdjacentObjLink(string SelectedObjTag)
     {
@@ -315,6 +343,8 @@ public class UnitBase : MonoBehaviour
     //HPが0になった時の破壊処理（分離の処理はReAUDMSが行う）
     protected virtual void DestroyUnit()
     {
+        if(isPrime){ return; }
+        Debug.LogWarning("AAA"+name+transform.parent.name+transform.parent.parent.name);
         //リンク情報が消去されたのにゲームオブジェクトだけ消去されない場合の例外処理
         if (ThisUnitData == null)
         {
@@ -323,7 +353,7 @@ public class UnitBase : MonoBehaviour
         }
         DivideUnitLink();
         //分離エフェクトを実装する
-        Destroy(thisGameObject);
+        DestroyImmediate(thisGameObject);
     }
     private void DivideUnitLink()
     {
@@ -400,9 +430,26 @@ public class UnitBase : MonoBehaviour
         //UnitData unitData = FM.SearchUnit(this);
         ThisUnitData.ReRegistFourWayLink(upperUnit, downerUnit, rightUnit, leftUnit);
     }
+    public void UpperSparkEffectAnimationActive()
+    {
+        UpperSparkEffectAfterSurroundUnitDestroyedAnimator?  .gameObject.SetActive(true);
+    }
+    public virtual void DownerSparkEffectAnimationActive()
+    {
+        DownerSparkEffectAfterSurroundUnitDestroyedAnimator?.gameObject.SetActive(true);
+    }
+    public void RightSparkEffectAnimationActive()
+    {
+        RightSparkEffectAfterSurroundUnitDestroyedAnimator?  .gameObject.SetActive(true);
+    }
+    public void LeftSparkEffectAnimationActive()
+    {
+        LeftSparkEffectAfterSurroundUnitDestroyedAnimator?   .gameObject.SetActive(true);
+    }
     public void OnTriggerEnter2D(Collider2D collision2D)
     {
         float interval = 0.5f;
+        Vector2 hitPos = collision2D.ClosestPoint(transform.position);
         switch ((GSetting.ObjTagName)Enum.Parse(typeof(GSetting.ObjTagName), this.gameObject.tag, true))
         {
             //自身がプレイヤーの場合
@@ -418,10 +465,10 @@ public class UnitBase : MonoBehaviour
                                 {
                                     SCer.PlaySE(0);
                                     //素体ユニットであるかどうかで減算対象を変える
-                                    if (isPrime) { ReAUDMS.DecreasePrimeUnitsHP(HitWeapon.GetAttackPower(),false,interval, false); }
+                                    if (isPrime) { ReAUDMS.DecreasePrimeUnitsHP(HitWeapon.GetAttackPower(), false, interval, false); }
                                     else
                                     {
-                                        DamageCount(HitWeapon.GetTotalDamage());
+                                        DamageCount(HitWeapon.GetTotalDamage(), hitPos);
                                     }
                                 }
                                 break;
@@ -433,10 +480,10 @@ public class UnitBase : MonoBehaviour
                                 {
                                     SCer.PlaySE(0);
                                     //素体ユニットであるかどうかで減算対象を変える
-                                    if (isPrime) { ReAUDMS.DecreasePrimeUnitsHP(HitWeapon.GetAttackPower(),false,interval, false); }
+                                    if (isPrime) { ReAUDMS.DecreasePrimeUnitsHP(HitWeapon.GetAttackPower(), false, interval, false); }
                                     else
                                     {
-                                        DamageCount(HitWeapon.GetTotalDamage());
+                                        DamageCount(HitWeapon.GetTotalDamage(), hitPos);
                                     }
                                 }
                                 break;
@@ -447,12 +494,12 @@ public class UnitBase : MonoBehaviour
                                 //素体ユニットであるかどうかで減算対象を変える
                                 if (isPrime)
                                 {
-                                    ReAUDMS.DecreasePrimeUnitsHP(20,true,interval,true);
+                                    ReAUDMS.DecreasePrimeUnitsHP(20, true, interval, true);
                                     AUMMS.KnockBack(collision2D.ClosestPoint(transform.position), interval);
                                 }
                                 else
                                 {
-                                    DamageCount(10);
+                                    DamageCount(10, hitPos);
                                 }
                                 break;
                             }
@@ -473,10 +520,10 @@ public class UnitBase : MonoBehaviour
                                 ReactorBase reactorBase = collision2D.transform.parent.GetComponent<ReactorEffectManager>().GetThisReactor();
                                 if (HitPoint > 0)
                                 {
-                                    if (isPrime) { ReAUDMS.DecreasePrimeUnitsHP(reactorBase.GetReactorsEfficiencyLevel(),false,interval, false); }
+                                    if (isPrime) { ReAUDMS.DecreasePrimeUnitsHP(reactorBase.GetReactorsEfficiencyLevel(), false, interval, false); }
                                     else
                                     {
-                                        DamageCount(reactorBase.GetReactorsEfficiencyLevel());
+                                        DamageCount(reactorBase.GetReactorsEfficiencyLevel(), hitPos);
                                     }
                                 }
                                 break;
@@ -498,12 +545,17 @@ public class UnitBase : MonoBehaviour
                                 GrenadeEffectManager GEM = collision2D.transform.parent.GetComponent<GrenadeEffectManager>();
                                 if (HitPoint > 0)
                                 {
-                                    if (isPrime) { ReAUDMS.DecreasePrimeUnitsHP(GEM.GetExplosionDamage(), false,interval,false); }
+                                    if (isPrime) { ReAUDMS.DecreasePrimeUnitsHP(GEM.GetExplosionDamage(), false, interval, false); }
                                     else
                                     {
-                                        DamageCount(GEM.GetExplosionDamage());
+                                        DamageCount(GEM.GetExplosionDamage(), hitPos);
                                     }
                                 }
+                                break;
+                            }
+                        case GSetting.ObjTagName.GravityWall:
+                            {
+                                AUMMS.KnockBack(collision2D.ClosestPoint(transform.position), 0);
                                 break;
                             }
                         default: break;
@@ -522,10 +574,10 @@ public class UnitBase : MonoBehaviour
                                 SCer.PlaySE(0);
                                 if (HitPoint > 0)
                                 {
-                                    if (isPrime) { ReAUDMS.DecreasePrimeUnitsHP(HitWeapon.GetAttackPower(),false,interval,false); }
+                                    if (isPrime) { ReAUDMS.DecreasePrimeUnitsHP(HitWeapon.GetAttackPower(), false, interval, false); }
                                     else
                                     {
-                                        DamageCount(HitWeapon.GetTotalDamage());
+                                        DamageCount(HitWeapon.GetTotalDamage(), hitPos);
                                     }
                                 }
                                 break;
@@ -536,10 +588,10 @@ public class UnitBase : MonoBehaviour
                                 SCer.PlaySE(0);
                                 if (HitPoint > 0)
                                 {
-                                    if (isPrime) { ReAUDMS.DecreasePrimeUnitsHP(HitWeapon.GetAttackPower(),false,interval,false); }
+                                    if (isPrime) { ReAUDMS.DecreasePrimeUnitsHP(HitWeapon.GetAttackPower(), false, interval, false); }
                                     else
                                     {
-                                        DamageCount(HitWeapon.GetTotalDamage());
+                                        DamageCount(HitWeapon.GetTotalDamage(), hitPos);
                                     }
                                 }
                                 break;
@@ -547,7 +599,7 @@ public class UnitBase : MonoBehaviour
                         case GSetting.ObjTagName.PlayerUnit:
                             {
                                 SCer.PlaySE(0);
-                                DamageCount(HitPoint);
+                                DamageCount(HitPoint, hitPos);
                                 break;
                             }
                         //敵のリアクターの効果範囲であれば攻撃倍率を加算する
@@ -565,14 +617,14 @@ public class UnitBase : MonoBehaviour
                         case GSetting.ObjTagName.ReactorExplosion:
                             {
                                 ReactorBase reactorBase = collision2D.transform.parent.GetComponent<ReactorEffectManager>().GetThisReactor();
-                                if (HitPoint > 0) DamageCount(reactorBase.GetReactorsEfficiencyLevel());
+                                if (HitPoint > 0) DamageCount(reactorBase.GetReactorsEfficiencyLevel(), hitPos);
                                 break;
                             }
                         //コアが爆発すると敵味方関係なく攻撃力の分だけダメージを受ける
                         case GSetting.ObjTagName.CoreExplosion:
                             {
                                 CoreBase coreBase = collision2D.transform.parent.GetComponent<CoreEffectManager>().GetThisCore();
-                                if (HitPoint > 0) DamageCount(coreBase.GetUnitStatus());
+                                if (HitPoint > 0) DamageCount(coreBase.GetUnitStatus(), hitPos);
                                 break;
                             }
                         case GSetting.ObjTagName.GrenadeExplosion:
@@ -580,17 +632,44 @@ public class UnitBase : MonoBehaviour
                                 GrenadeEffectManager GEM = collision2D.transform.parent.GetComponent<GrenadeEffectManager>();
                                 if (HitPoint > 0)
                                 {
-                                    if (isPrime) { ReAUDMS.DecreasePrimeUnitsHP(GEM.GetExplosionDamage(),false,interval,false); }
+                                    if (isPrime) { ReAUDMS.DecreasePrimeUnitsHP(GEM.GetExplosionDamage(), false, interval, false); }
                                     else
                                     {
-                                        DamageCount(GEM.GetExplosionDamage());
+                                        DamageCount(GEM.GetExplosionDamage(), hitPos);
                                     }
                                 }
+                                break;
+                            }
+                        case GSetting.ObjTagName.GravityWall:
+                            {
+                                AUMMS.KnockBack(collision2D.ClosestPoint(transform.position), 0);
                                 break;
                             }
                         default: break;
                     }
                     if (HitPoint < 0) { HitPoint = 0; }
+                    break;
+                }
+            case GSetting.ObjTagName.DestroyedUnit:
+                {
+                    switch ((GSetting.ObjTagName)Enum.Parse(typeof(GSetting.ObjTagName), collision2D!.transform.tag, true))
+                    {
+                        case GSetting.ObjTagName.EnemyWeapon1:
+                        case GSetting.ObjTagName.EnemyWeapon2:
+                        case GSetting.ObjTagName.EnemyUnit:
+                        case GSetting.ObjTagName.ReactorExplosion:
+                        case GSetting.ObjTagName.GrenadeExplosion:
+                        case GSetting.ObjTagName.PlayerWeapon1:
+                        case GSetting.ObjTagName.PlayerWeapon2:
+                        case GSetting.ObjTagName.CoreExplosion:
+                        case GSetting.ObjTagName.GravityWall:
+                        case GSetting.ObjTagName.PlayerUnit:
+                            {
+                                APC.KnockBack(collision2D.ClosestPoint(transform.position), 0);
+                                break;
+                            }
+                        default: break;
+                    }
                     break;
                 }
             default: break;
@@ -658,28 +737,52 @@ public class UnitBase : MonoBehaviour
     /// 被弾するとダメージ値を表示する+ダメージ処理を行う
     /// </summary>
     /// <param name="damagePoint"></param>
-    private void DamageCount(int damagePoint)
+    private void DamageCount(int damagePoint,Vector2 hitPosition)
     {
         //無敵判定ならダメージ処理はしない
         if (invincible) { return; }
-        float fadeTime = 0.5f;
-        Vector2 screenPosition = Camera.main.WorldToScreenPoint(this.transform.position);
-        RectTransformUtility.ScreenPointToLocalPointInRectangle(
-            uiRectTransform,
-            screenPosition,
-            Camera.main,
-            out Vector2 localPosition
-        );
-        GameObject DamageObj = Instantiate(DamageCountText, uiRectTransform.transform);
-        DamageObj.GetComponent<RectTransform>().anchoredPosition = screenPosition + localPosition + new Vector2(UnityEngine.Random.Range(-0.5f, 0.5f), UnityEngine.Random.Range(-0.5f, 0.5f));
-        TextMeshProUGUI Text = DamageObj.GetComponent<TextMeshProUGUI>();
-        Text.text = damagePoint.ToString();
-        Text.DOFade(0f, fadeTime);
+        //float fadeTime = 0.5f;
+        //Vector2 screenPosition = Camera.main.WorldToScreenPoint(this.transform.position);
+        //RectTransformUtility.ScreenPointToLocalPointInRectangle(
+        //    uiRectTransform,
+        //    screenPosition,
+        //    Camera.main,
+        //    out Vector2 localPosition
+        //);
+        //GameObject DamageObj = Instantiate(DamageCountText, uiRectTransform.transform);
+        //DamageObj.GetComponent<RectTransform>().anchoredPosition = screenPosition + localPosition + new Vector2(UnityEngine.Random.Range(-0.5f, 0.5f), UnityEngine.Random.Range(-0.5f, 0.5f));
+        //TextMeshProUGUI Text = DamageObj.GetComponent<TextMeshProUGUI>();
+        //Text.text = damagePoint.ToString();
+        //Text.DOFade(0f, fadeTime);
+        if (HitEffectCoroutine != null)
+        {
+            StopCoroutine(HitEffectCoroutine);
+        }
+        HitEffectCoroutine =StartCoroutine(HitEffectPlay(hitPosition));
+        APC.DamageDisplay((GSetting.ObjTagName)Enum.Parse(typeof(GSetting.ObjTagName), this.gameObject.tag, true),damagePoint,transform.position);
         TakeDamage(damagePoint);
+        
+    }
+    /// <summary>
+    /// アニメーション遷移が単純なので、SetActiveで再生を制御する
+    /// </summary>
+    /// <param name="hitPosition"></param>
+    /// <returns></returns>
+    private IEnumerator HitEffectPlay(Vector2 hitPosition)
+    {
+        HitEffectAnimator.gameObject.SetActive(false);
+        HitEffectAnimator.gameObject.transform.position = hitPosition;
+        HitEffectAnimator.gameObject.SetActive(true);
+        yield return new WaitWhile(() => HitEffectAnimator.GetCurrentAnimatorStateInfo(0).normalizedTime < 1);
+        HitEffectAnimator.gameObject.SetActive(false);
     }
     public virtual void TakeDamage(int damagePoint)
     {
         HitPoint -= damagePoint;
+    }
+    public virtual void HPZero()
+    {
+        HitPoint =0;
     }
     public bool GetIsPrime()
     {
@@ -692,7 +795,7 @@ public class UnitBase : MonoBehaviour
     {
         //素体ユニットであるかどうかで減算対象を変える
         if (isPrime) { ReAUDMS?.DecreasePrimeUnitsHP(1,false,0.1f,false); }
-        else { DamageCount(1); }
+        else { DamageCount(1,transform.position); }
     }
     public void SetInvincible(bool flag)
     {

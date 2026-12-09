@@ -26,7 +26,7 @@ namespace FSCGeneral{
                 if(unitData.ReturnThisUnit()==serachUnit){
                     return unitData;
                 }
-            }return new UnitData(null,0,false);
+            }return new UnitData(null,0,false,serachUnit.UpperSparkEffectAnimationActive,serachUnit.DownerSparkEffectAnimationActive,serachUnit.RightSparkEffectAnimationActive,serachUnit.LeftSparkEffectAnimationActive);
         }
         /// <summary>
         /// ListのRemoveを使えば同じ処理が出来るのでいらない

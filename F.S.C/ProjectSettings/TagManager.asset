@@ -17,6 +17,9 @@ TagManager:
   - CoreExplosion
   - DisplayScope
   - GrenadeExplosion
+  - GravityWall
+  - OutOfBattleArea
+  - WaveTargetArea
   layers:
   - Default
   - TransparentFX

@@ -28,6 +28,8 @@ public class PlayerSActionFeedBackUIController : MonoBehaviour
     [SerializeField]
     StatusUI NumOfJointUnit;
     [SerializeField]
+    PlayerHPGuarge Pl_HPG;
+    [SerializeField]
     HUD EventGoal;
     [SerializeField]
     GameObject WreckInfo;
@@ -37,8 +39,13 @@ public class PlayerSActionFeedBackUIController : MonoBehaviour
     StatusUI WreckHP;
     [SerializeField]
     HUD HowToOpenPoseMenu;
+    /// <summary>
+    /// ダメージ表示オブジェクトをこちらでプールして管理
+    /// </summary>
     [SerializeField]
-    HUD ExplainText;
+    List<GameObject> DamageCountTextPool = new List<GameObject>();
+    [SerializeField, ReadOnly]
+    int currentUsedDCTPIndex = 0;
     Camera MainCamera;
     List<HUD> HUDList;
     /*:::::::::::::::::*/
@@ -63,12 +70,19 @@ public class PlayerSActionFeedBackUIController : MonoBehaviour
     int explosionComboNum = 0;
     float explosionComboTime = 0;
     int noDamageClearedWaveNum = 0;
+    private RectTransform uiRectTransform;
+    private void Awake()
+    {
+        uiRectTransform = GameObject.Find("UICanvas").GetComponent<RectTransform>();
+    }
     private void Start()
     {
-        MainCamera = FindObjectOfType<Camera>();
+        MainCamera = Camera.main;
         RePUDMS = FindObjectOfType<RefinePlayerUnitDestroyManagementScript>();
+        RePUDMS.SetHPGuargeAction(Pl_HPG.HPChange);
+        Pl_HPG.SetPlayer(RePUDMS.gameObject);
         PUMMS = FindObjectOfType<PlayerUnitMoveManagementScript>();
-        HUDList = new List<HUD> { PlayerAttackPower, PlayerHP, PlayerThrustPower, NumOfJointUnit, EventGoal, WreckAttackPower, WreckHP, HowToOpenPoseMenu,ExplainText };
+        HUDList = new List<HUD> { PlayerAttackPower, PlayerHP, PlayerThrustPower, NumOfJointUnit, EventGoal, WreckAttackPower, WreckHP, HowToOpenPoseMenu};
         foreach (HUD hud in HUDList)
         {
             hud.SetCamera(MainCamera);
@@ -272,7 +286,7 @@ public class PlayerSActionFeedBackUIController : MonoBehaviour
     }
     public void SetEventGoalText(string goalText)
     {
-        EventGoal.GetComponent<TextMeshProUGUI>().text = goalText;
+        //EventGoal.GetComponent<TextMeshProUGUI>().text = goalText;
     }
     /// <summary>
     /// プレイヤーのステータスに関するUI表示
@@ -281,29 +295,29 @@ public class PlayerSActionFeedBackUIController : MonoBehaviour
     {
         if (RePUDMS.GetIsDead())
         {
-            PlayerAttackPower.SetValue(0);
-            PlayerHP.SetValue(RePUDMS.GetPrimeUnitsHP());
-            PlayerThrustPower.SetValue(0);
-            NumOfJointUnit.SetValue(0);
+            //PlayerAttackPower.SetValue(0);
+            //PlayerHP.SetValue(RePUDMS.GetPrimeUnitsHP());
+            //PlayerThrustPower.SetValue(0);
+            //NumOfJointUnit.SetValue(0);
         }
         else
         {
-            PlayerAttackPower.SetValue(RePUDMS.GetAttackPower());
-            PlayerHP.SetValue(RePUDMS.GetPrimeUnitsHP());
-            PlayerThrustPower.SetValue((int)(PUMMS.GetMaximumSpeed() * 10));
-            NumOfJointUnit.SetValue(RePUDMS.GetAllEmptyPassiveJointSPositionList().Count);
+            //PlayerAttackPower.SetValue(RePUDMS.GetAttackPower());
+            //PlayerHP.SetValue(RePUDMS.GetPrimeUnitsHP());
+            //PlayerThrustPower.SetValue((int)(PUMMS.GetMaximumSpeed() * 10));
+            //NumOfJointUnit.SetValue(RePUDMS.GetAllEmptyPassiveJointSPositionList().Count);
         }
     }
     public IEnumerator WreckInfoOpen(RefineDestroyedUnitManagementScript ReDUMS)
     {
-        WreckInfo.transform.DOScaleY(1, 0.2f);
-        WreckInfoDisplay(ReDUMS);
+        //WreckInfo.transform.DOScaleY(1, 0.2f);
+        //WreckInfoDisplay(ReDUMS);
         yield break;
     }
     public IEnumerator WreckInfoClose()
     {
-        WreckInfo.transform.DOScaleY(0, 0.2f);
-        WreckInfoReset();
+        //WreckInfo.transform.DOScaleY(0, 0.2f);
+        //WreckInfoReset();
         yield break;
     }
     /// <summary>
@@ -318,5 +332,49 @@ public class PlayerSActionFeedBackUIController : MonoBehaviour
     {
         WreckAttackPower.SetValue(0);
         WreckHP.SetValue(0);
+    }
+    /// <summary>
+    /// ダメージ表示オブジェクトをプールに入れて使いまわし
+    /// </summary>
+    /// <param name="damagedObjTagName"></param>
+    /// <param name="damagePoint"></param>
+    public void DamageDisplay(GSetting.ObjTagName damagedObjTagName, int damagePoint,Vector2 damagedPosition)
+    {
+        float fadeTime = 3f;
+        Vector2 screenPosition = Camera.main.WorldToScreenPoint(damagedPosition);
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(
+            uiRectTransform,
+            screenPosition,
+            null,
+            out Vector2 localPosition
+        );
+        //0除算対策
+        if (DamageCountTextPool.Count == 0) { Debug.LogWarning("DamageCountText is NotSet"); return; }
+        GameObject DamageObj = DamageCountTextPool[(currentUsedDCTPIndex + 1) % DamageCountTextPool.Count];
+        DamageObj.GetComponent<RectTransform>().anchoredPosition = screenPosition + localPosition + new Vector2(UnityEngine.Random.Range(-0.5f, 0.5f), UnityEngine.Random.Range(-0.5f, 0.5f));
+        TextMeshProUGUI Text = DamageObj.GetComponent<TextMeshProUGUI>();
+        Color textColor = Color.white;
+        switch (damagedObjTagName)
+        {
+            case GSetting.ObjTagName.PlayerUnit:
+                {
+                    textColor = Color.red;
+                    break;
+                }
+            case GSetting.ObjTagName.EnemyUnit:
+                {
+                    textColor = Color.green;
+                    break;
+                }
+            case GSetting.ObjTagName.DestroyedUnit:
+                {
+                    break;
+                }
+            default: break;
+        }
+        Text.color = textColor;
+        Text.text = damagePoint.ToString();
+        Text.DOFade(0f, fadeTime);
+        currentUsedDCTPIndex++;
     }
 }

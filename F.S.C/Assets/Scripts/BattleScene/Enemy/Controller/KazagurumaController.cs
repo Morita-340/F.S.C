@@ -10,8 +10,15 @@ public class KazagurumaController : EnemyUnitMoveManagementScript
     {
         SCer = GetComponent<SoundController>();
         base.Start();
-        stateMachine = new StateMachine();
-        stateMachine.ChangeState(new RollingAttackState(Player,rb2d, this.transform,SCer));
+        stateMachine = new StateMachine(
+            new IdleState(Player,this),
+            new RollingAttackState(Player,this,SCer,ReEUAMS),
+            new MoveState(Player,this),
+            new DiscoverState(Player,this),
+            new ForcedMove2PlayerState(Player,this),
+            new ChasePlayerState(Player,this)
+        );
+        stateMachine.ChangeState(stateMachine.attackState);
     }
 
     // Update is called once per frame
@@ -19,9 +26,6 @@ public class KazagurumaController : EnemyUnitMoveManagementScript
     {
         base.Update();
         stateMachine.Update();
-        //プレイヤーを取得できなければ
-        if(Player == null){
-        stateMachine.ChangeState(new SampleIdle(Player,rb2d,this.transform,stateMachine,AEC));}
     }
 }
 /// <summary>
@@ -29,24 +33,24 @@ public class KazagurumaController : EnemyUnitMoveManagementScript
 /// </summary>
 public class RollingAttackState : AttackState
 {
-    Rigidbody2D myRb2d;
-    Transform myTransform;
     SoundController SCer;
+    RefineEnemyUnitAttackManagementScript ReEUAMS;
     float force = 10;
-    float torque = 500;
+    float torque = 20;
     //以下時間管理用変数
     float lookTime = 1;
     float accelateTime = 1.5f;
-    float addTorqueTime = 1f;
+    float addTorqueTime = 0.3f;
     float raidTime = 3f;
     float decelateTime = 1.5f;
-    float subtractTorqueTime = 1f;
+    float subtractTorqueTime = 0.3f;
     float idleTime = 5f;
-    public RollingAttackState(GameObject inputPlayer,Rigidbody2D inputRb2d, Transform inputTransform ,SoundController inputSCer){
-        Player = inputPlayer;
-        myRb2d = inputRb2d;
-        myTransform = inputTransform;
+    protected float nowTime = 0;
+    public RollingAttackState(GameObject inputPlayer, EnemyUnitMoveManagementScript inputEumms, SoundController inputSCer, RefineEnemyUnitAttackManagementScript inputReEUAMS)
+        : base(inputPlayer, inputEumms)
+    {
         SCer = inputSCer;
+        ReEUAMS = inputReEUAMS;
     }
     public override void Enter()
     {
@@ -54,50 +58,58 @@ public class RollingAttackState : AttackState
     }
     public override void Update()
     {
-        float nowTime = Time.time % (lookTime + accelateTime + addTorqueTime + raidTime + decelateTime + subtractTorqueTime + idleTime);
+        nowTime += Time.deltaTime;
+        nowTime %= (lookTime + accelateTime + addTorqueTime + raidTime + decelateTime + subtractTorqueTime + idleTime);
+        //ReEUAMS.SetDefaultTargetPosition();
+        //慣性に従って突進しつつ攻撃
+        ReEUAMS.NormalAttack(nowTime);
+        Vector2 toPlayerVec = Player.transform.position - EUMMS.transform.position;
         if (nowTime < lookTime)
         {
+            EUMMS.LookAt(toPlayerVec);
         }
         else if (nowTime < lookTime + accelateTime)
         {
             //加速
-            Vector2 toPlayerVec = Player.transform.position -myTransform.position;
-            myRb2d.velocity = toPlayerVec.normalized * force;
+            EUMMS.LookAt(toPlayerVec);
+            EUMMS.AccelerateEnemy();
         }
         else if (nowTime < lookTime + accelateTime + addTorqueTime)
         {
             //回転する
-            myRb2d.AddTorque(torque);
-            SCer.PlaySE(0);
+            EUMMS.LeftTurnEnemy();
+            SCer.PlaySE(1);
+            //慣性に従って突進しつつ攻撃
+            //ReEUAMS.NormalAttack(nowTime);
         }
         else if (nowTime < lookTime + accelateTime + addTorqueTime + raidTime)
         {
-            //何もせず慣性に従って突進する
+            EUMMS.LookAt(-toPlayerVec);
         }
         else if (nowTime < lookTime + accelateTime + addTorqueTime + raidTime + decelateTime)
         {
             //減速する
-            myRb2d.AddTorque(-torque);
+            EUMMS.DeccelerateEnemy();
+            EUMMS.RightTurnEnemy();
+            //慣性に従って突進しつつ攻撃
+            //ReEUAMS.NormalAttack(nowTime);
         }
         else if (nowTime < lookTime + accelateTime + addTorqueTime + raidTime + decelateTime + subtractTorqueTime)
         {
             SCer.FadeSE();
+            EUMMS.RightTurnEnemy();
             //一定時間経つと回転がじわじわと遅くなり静止する
-            myRb2d.AddForce(-myTransform.forward * force);
         }
         else if (nowTime < lookTime + accelateTime + addTorqueTime + raidTime + decelateTime + subtractTorqueTime + idleTime)
         {
             //一定時間完全静止する
-            //myRb2d.angularVelocity = 0;
+            EUMMS.EnemyVelocityZero();
         }
+        stateMachine.ChangeState(stateMachine.moveState);
         base.Update();
     }
     public override void Exit()
     {
         base.Exit();
-    }
-    private void Look(){
-        Vector2 direction = Player.transform.position - myTransform.position;
-        myTransform.up = Vector2.Lerp(myTransform.up,direction,Time.deltaTime);
     }
 }

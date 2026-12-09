@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e458832993ba27840a23c696bd4300cc, type: 3}
+  m_Name: DefeatEnemyWaveAttack_1 2
+  m_EditorClassIdentifier: 
+  GoalText: "\u6575\u3092\u6483\u7834\u305B\u3088\uFF01"
+  ExplainText: 
+  ExplainTexPos: {x: 0, y: 0}
+  waveShapePreset: 1
+  PostCombatFaseAreaBounds:
+    m_Center: {x: 0, y: 300, z: 0}
+    m_Extent: {x: 250, y: 200, z: 0}
+  CurrentCombatFaseAreaBounds:
+    m_Center: {x: 0, y: 500, z: 0}
+    m_Extent: {x: 250, y: 200, z: 0}
+  PMAIW: {fileID: 182591300152138987, guid: a366908eb5af4ad4fa232447c364e459, type: 3}
+  instantiableEnemyList:
+  - {fileID: 7182266524061389325, guid: 6fede02c47c61e7419aed3c846966e3c, type: 3}
+  - {fileID: 5434272985713230928, guid: 76ec5edbbb525374ab71f5405cdd3d60, type: 3}
+  - {fileID: 7182266524061389325, guid: 6fede02c47c61e7419aed3c846966e3c, type: 3}
+  - {fileID: 7182266524061389325, guid: 6fede02c47c61e7419aed3c846966e3c, type: 3}
+  - {fileID: 7182266524061389325, guid: 6fede02c47c61e7419aed3c846966e3c, type: 3}

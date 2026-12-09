@@ -14,12 +14,18 @@ public class EliminateAllEnemy : RefineWaveData
     List<RefineEnemyUnitDestroyManagementScript> instantiableEnemyList = new List<RefineEnemyUnitDestroyManagementScript>();
     EliminateAllEnemyRunTime EAERT;
     //色んなルール（変数）を記述
-    public override IWaveRuntime InitialSetting(RefineBattleSceneFlowManager ReBSFM, RefinePlayerUnitDestroyManagementScript inputRePUDMS)
+    public override IWaveRuntime InitialSetting(RefineBattleSceneFlowManager ReBSFM, RefinePlayerUnitDestroyManagementScript inputRePUDMS,MainCameraController MCC,PlayerMovableAreaInWave PMAIW)
     {
         Debug.LogWarning("WWWWWWWW");
         EAERT = ReBSFM.AddComponent<EliminateAllEnemyRunTime>();
         waveRuntime = EAERT;
-        EAERT.InitialSetting(inputRePUDMS, instantiableEnemyList,GetSelectedWaveShapePreset());
+        EAERT.InitialSetting(inputRePUDMS,
+            instantiableEnemyList,
+            GetSelectedWaveShapePreset(),
+            PMAIW,
+            PostCombatFaseAreaBounds,
+            CurrentCombatFaseAreaBounds);
+        waveRuntime.CameraFocusObject(CameraFocus,MCC);
         return EAERT;
     }
     public override void DestroyProcess(RefineBattleSceneFlowManager ReBSFM)

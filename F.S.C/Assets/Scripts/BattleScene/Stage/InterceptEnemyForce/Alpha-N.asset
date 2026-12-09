@@ -16,6 +16,13 @@ MonoBehaviour:
   ExplainText: 
   ExplainTexPos: {x: 0, y: 0}
   waveShapePreset: 7
+  PostCombatFaseAreaBounds:
+    m_Center: {x: 0, y: 1, z: 0}
+    m_Extent: {x: 300, y: 300, z: 0}
+  CurrentCombatFaseAreaBounds:
+    m_Center: {x: 0, y: 2, z: 0}
+    m_Extent: {x: 300, y: 300, z: 0}
+  CameraFocus: 0
   instantiableEnemyList:
   - {fileID: 5434272985713230928, guid: 76ec5edbbb525374ab71f5405cdd3d60, type: 3}
   - {fileID: 5434272985713230928, guid: 76ec5edbbb525374ab71f5405cdd3d60, type: 3}

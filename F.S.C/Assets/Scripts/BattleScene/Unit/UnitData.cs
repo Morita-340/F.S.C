@@ -2,10 +2,12 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using FSCGeneral;
+using System;
 
 public class UnitData
 {
-    public UnitData(UnitBase thisUnit,int ShapeType,bool Prime){
+    public UnitData(UnitBase thisUnit, int ShapeType, bool Prime, Action inputUpperSparkEffectActive, Action inputDownerSparkEffectActive, Action inputRightSparkEffectActive, Action inputLeftSparkEffectActive)
+    {
         //thisUnit = ThisUnit;
         //upperUnit = UpperUnit;
         //downerUnit = DownerUnit;
@@ -15,6 +17,10 @@ public class UnitData
         ThisUnit = thisUnit;
         ShapeTypeNum = ShapeType;
         isPrime = Prime;
+        UpperSparkEffectActive = inputUpperSparkEffectActive;
+        DownerSparkEffectActive = inputDownerSparkEffectActive;
+        RightSparkEffectActive = inputRightSparkEffectActive;
+        LeftSparkEffectActive = inputLeftSparkEffectActive;
     }
     private UnitData UpperUnit;
     private UnitData DownerUnit;
@@ -29,7 +35,12 @@ public class UnitData
     public bool isPrime;
     //探索時に探索済みであるかを判別してもらう
     public bool AlreadySearch = false;
-    public UnitBase ReturnThisUnit(){
+    private Action UpperSparkEffectActive;
+    private Action DownerSparkEffectActive;
+    private Action RightSparkEffectActive;
+    private Action LeftSparkEffectActive;
+    public UnitBase ReturnThisUnit()
+    {
         return ThisUnit;
     }
     public List<UnitData> ReturnFourWayLink(){
@@ -74,20 +85,39 @@ public class UnitData
     /// </summary>
     /// <param name="DestroyUnitData"></param>
     protected void DeleteDestroyUnitLink(UnitData DestroyUnitData){
-        if(UpperUnit == DestroyUnitData)UpperUnit = null;
-        else if(DownerUnit == DestroyUnitData)DownerUnit = null;
-        else if(RightUnit == DestroyUnitData)RightUnit = null;
-        else if(LeftUnit == DestroyUnitData)LeftUnit = null;
-        else {
-            if(ThisUnit == null){
+        if (UpperUnit == DestroyUnitData)
+        {
+            UpperUnit = null;
+            UpperSparkEffectActive.Invoke();
+        }
+        else if (DownerUnit == DestroyUnitData)
+        {
+            DownerUnit = null;
+            DownerSparkEffectActive.Invoke();
+        }
+        else if (RightUnit == DestroyUnitData)
+        {
+            RightUnit = null;
+            RightSparkEffectActive.Invoke();
+        }
+        else if (LeftUnit == DestroyUnitData)
+        {
+            LeftUnit = null;
+            LeftSparkEffectActive.Invoke();
+        }
+        else
+        {
+            if (ThisUnit == null)
+            {
                 FieldManager FM = FieldManager.GetInstance();
                 FM.DeleteData(this);
             }
-            else if(ThisUnit.gameObject == null){
+            else if (ThisUnit.gameObject == null)
+            {
                 FieldManager FM = FieldManager.GetInstance();
                 FM.DeleteData(this);
             }
-            else{Debug.LogWarning("DeleteDestroyUnitLink Was Called but DestroyUnitData isNot in" + ThisUnit.gameObject.name);}
+            else { Debug.LogWarning("DeleteDestroyUnitLink Was Called but DestroyUnitData isNot in" + ThisUnit.gameObject.name); }
         }
         return;
     }

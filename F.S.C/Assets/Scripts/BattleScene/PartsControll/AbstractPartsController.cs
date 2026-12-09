@@ -340,11 +340,22 @@ public class AbstractPartsController : MonoBehaviour
             UnitBase unitBase = TF.GetComponent<UnitBase>();
             if (unitBase is AttackUnit AU)
             {
-                bool flag = AU.SetTargetPosition(TargetPosition, enemyHit2D);
+                bool flag = AU.SetTargetPosition(TargetPosition);
                 if (flag) { rockONFlag = true; }
             }
         }
         return rockONFlag;
+    }
+    public void SetDefaultTargetPosition()
+    {
+        foreach (Transform TF in transform)
+        {
+            UnitBase unitBase = TF.GetComponent<UnitBase>();
+            if (unitBase is AttackUnit AU)
+            {
+                bool flag = AU.SetTargetPosition(AU.transform.up);
+            }
+        }
     }
     public virtual void NormalAttack(Vector3 inputTargetPosion)
     {
@@ -393,5 +404,16 @@ public class AbstractPartsController : MonoBehaviour
     public List<UnitData> GetChildUnitDataList()
     {
         return ChildUnitDataList;
+    }
+    public void DamageDisplay(GSetting.ObjTagName objTagName, int damagePoint, Vector2 damagedPosition)
+    {
+        ReAUDMS.DamageDisplay(objTagName, damagePoint, damagedPosition);
+    }
+    public void KnockBack(Vector2 hitPos, float interval)
+    {
+        if (tag == GSetting.ObjTagName.DestroyedUnit.ToString())
+        {
+            transform.parent.GetComponent<RefineDestroyedUnitManagementScript>()?.KnockBack(hitPos, interval);
+        }
     }
 }

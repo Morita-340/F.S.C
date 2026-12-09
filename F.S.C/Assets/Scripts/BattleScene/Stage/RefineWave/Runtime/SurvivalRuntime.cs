@@ -8,12 +8,18 @@ public class SurvivalRuntime : IWaveRuntime
     [SerializeField, ReadOnly]
     float nowTime = 0;
     float survivalTime = 0;
-    BoolEdgeTrigger sucessTrigger;
-    public void InitialSetting(RefinePlayerUnitDestroyManagementScript inputRePUDMS, List<RefineEnemyUnitDestroyManagementScript> EUDMSList, Vector3[] InstPosList, float inputSurvivalTime)
+    public void InitialSetting(RefinePlayerUnitDestroyManagementScript inputRePUDMS,
+                            List<RefineEnemyUnitDestroyManagementScript> EUDMSList,
+                            Vector3[] InstPosList,
+                            PlayerMovableAreaInWave inputPMAIW,
+                            Bounds PostCombatFaseAreaBounds,
+                            Bounds CurrentCombatFaseAreaBounds,
+                            float inputSurvivalTime)
     {
         RePUDMS = inputRePUDMS;
         ReSpS = this.AddComponent<RefineSpawnSystem>();
         SpawnedEnemyList = ReSpS.Spawn(RePUDMS.GetCombatPower(), EUDMSList, InstPosList);
+        Init(EUDMSList,inputPMAIW,PostCombatFaseAreaBounds,CurrentCombatFaseAreaBounds);
         initialSettingFlag = true;
         survivalTime = inputSurvivalTime;
         sucessTrigger = new BoolEdgeTrigger(() => successFlag);

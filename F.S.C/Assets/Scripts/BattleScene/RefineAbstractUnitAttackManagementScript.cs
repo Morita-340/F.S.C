@@ -19,7 +19,7 @@ public class RefineAbstractUnitAttackManagementScript : MonoBehaviour
     float NextNormalAttack = 0f;
     bool inTimeRangeOFChargeAttack = false;
     float nextChargeAttackTime = 0f;
-    [SerializeField,ReadOnly]protected Vector3 TargetPosition = Vector3.zero;
+    [SerializeField,ReadOnly]protected Vector3 TargetPosition = Vector3.up;
     public virtual bool SetTargetPosition(Vector3 inputTargetPosion,RaycastHit2D enemyHit2D)
     {
         bool rockONFlag = false;
@@ -36,12 +36,11 @@ public class RefineAbstractUnitAttackManagementScript : MonoBehaviour
     }
     protected virtual void Start()
     {
-        PartsList = ReAUDMS.GetPartsList();
         
     }
-    public void SetPartList()
+    public void SetPartList(List<AbstractPartsController> APCList)
     {
-        PartsList = ReAUDMS.GetPartsList();
+        PartsList = APCList;
         // ReAUAMS側、Update()などで随時ログ出力
 
     }

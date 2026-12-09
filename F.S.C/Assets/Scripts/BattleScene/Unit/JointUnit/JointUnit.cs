@@ -7,6 +7,10 @@ using UnityEngine;
 /// </summary>
 public class JointUnit : UnitBase
 {
+    /// <summary>
+    /// 画面内のマーカー
+    /// </summary>
+    [SerializeField]private GameObject InDisplayBoundsMarker;
     public float GetOffsetRotation()
     {
         return offsetRotation + transform.localRotation.eulerAngles.z;
@@ -57,6 +61,26 @@ public class JointUnit : UnitBase
         {
             GSetting.RefineDebugAssertinLog(ThisUnitData.ReturnFourWayLink()[1].ReturnThisUnit().transform, "ジョイント箇所なのに同じパーツと合体している");
         }
+    }
+    protected override void Update()
+    {
+        base.Update();
+                //画面内なら画面内マーカーは常に回転角0で表示
+        if (spriteRenderer.isVisible && tag == GSetting.ObjTagName.EnemyUnit.ToString())
+        {
+            InDisplayBoundsMarker.SetActive(true);
+            InDisplayBoundsMarker.transform.rotation = Quaternion.Euler(Vector3.zero);
+        }
+        else
+        {
+            InDisplayBoundsMarker?.SetActive(false);
+        }
+    }
+    /// <summary>
+    /// JointUnitのDownerLinkはジョイントユニット同士で接続するため、分離タイミング＝相方のジョイントユニットが破壊orパージor適切な狙い撃ちなので、エフェクトは出さない
+    /// </summary>
+    public override void DownerSparkEffectAnimationActive()
+    {
     }
     /// <summary>
     /// 大破ユニットを消去した後にリンクを取り直して更新する

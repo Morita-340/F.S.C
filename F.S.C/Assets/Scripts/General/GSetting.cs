@@ -96,6 +96,9 @@ namespace FSCGeneral{
             /// </summary>
             DisplayScope = 12,
             GrenadeExplosion = 13,
+            OutOfBattleArea = 14,
+            GravityWall = 15,
+            WaveTargetArea = 16,
         }
         public enum WaveShapePreset
         {
@@ -121,6 +124,7 @@ namespace FSCGeneral{
             TutorialStage = 4,
             StagePlayerSelectMenu = 5,
             RefineStageTest = 6,
+            DefeatEnemyWaveAttack = 7,
         }
         /// <summary>
         /// Tag&LayerManager内に記述しているUserLayerのインデックスナンバーを取得
@@ -159,6 +163,29 @@ namespace FSCGeneral{
             AllWaveClear = 0,
             PlayerDestroyed = 1,
             MissionFailed = 2,
+        }
+        /// <summary>
+        /// 敵機が画面外にある時の方向を示すマーカーのマーカー位置の場合分けに使用
+        /// </summary>
+        public enum OutDisplayBoundsMarkerPosition
+        {
+            UpSide = 0,
+            DownSide = 1,
+            RightSide = 2,
+            LeftSide = 3,
+            None = 4,
+        }
+        public enum CombatFaseDiff_8Directions
+        {
+            Up = 0,
+            Low = 1,
+            Right = 2,
+            Left = 3,
+            UpperRight = 4,
+            LowerRight = 5,
+            UpperLeft = 6,
+            LowerLeft = 7,
+            None = 8,
         }
         /// <summary>
         /// 汎用的なエラーログ。エラーの原因のオブジェクトと想定されるエラー内容を出力できる

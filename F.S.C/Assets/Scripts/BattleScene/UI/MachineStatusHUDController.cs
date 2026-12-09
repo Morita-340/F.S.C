@@ -62,8 +62,8 @@ public class MachineStatusHUDController : MonoBehaviour
     private void Start()
     {
         //挙動確認のために一旦作成
-        SetPart(RePUDMS.GetPartSlotList());
-        SetPlayer(RePUDMS.gameObject);
+        //SetPart(RePUDMS.GetPartSlotList());
+        //SetPlayer(RePUDMS.gameObject);
         //ここまで確認用
         CapturingPartHUD.SetLocalPosition(transform.localPosition + new Vector3(0, radius * 2.5f, 0));
         NoCapturableCrossIcon.SetLocalPosition(transform.localPosition + new Vector3(0, radius * 2.5f, 0));
@@ -73,6 +73,7 @@ public class MachineStatusHUDController : MonoBehaviour
     public void SetPlayer(GameObject gameObject)
     {
         Player = gameObject;
+        Player.TryGetComponent<RefinePlayerUnitDestroyManagementScript>(out RePUDMS);
     }
     public void SetPart(PartSlot[] PartSlots)
     {
@@ -119,7 +120,9 @@ public class MachineStatusHUDController : MonoBehaviour
     }
     private void Update()
     {
+        //これだと画面スクロールに対応していない
         this.transform.position = Input.mousePosition;
+        //Debug.LogAssertion(Input.mousePosition + "" + transform.position + "" + transform.localPosition + ""+transform.parent.GetComponent<Canvas>().worldCamera.name);
         rightPointedModeTrigger.Update();
         //8方向の武装アイコンの位置制御
         //PlayerFrontDirIcon.transform.localPosition = Player.transform.rotation * new Vector3(0, radius * 0.5f, 0);

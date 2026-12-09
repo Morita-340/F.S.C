@@ -13,88 +13,79 @@ public class EnemySampleController : EnemyUnitMoveManagementScript
     protected override void Start()
     {
         base.Start();
-        stateMachine = new StateMachine();
-        stateMachine.ChangeState(new SampleIdle(Player,rb2d, this.transform,stateMachine,AEC));
+        stateMachine = new StateMachine(
+            new IdleState(Player, this),
+            new SampleAttackState(Player, this, ReEUAMS),
+            new SampleMoveState(Player, this),
+            new DiscoverState(Player, this),
+            new ForcedMove2PlayerState(Player, this),
+            new ChasePlayerState(Player, this)
+        );
+        stateMachine.ChangeState(stateMachine.moveState);
     }
 
     // Update is called once per frame
     protected override void Update()
     {
         base.Update();
+    }
+    protected override void FixedUpdate()
+    {
+        base.FixedUpdate();
         stateMachine.Update();
-        if(Player != null){
-            if(Player.name != null){
-                stateMachine.ChangeState(new SampleAttackState(Player,transform,rb2d,ReEUAMS,stateMachine));
-                }
-            else{stateMachine.ChangeState(new SampleIdle(Player,rb2d, this.transform,stateMachine,AEC));}
-        }else{stateMachine.ChangeState(new SampleIdle(Player,rb2d, this.transform,stateMachine,AEC));}
     }
 }
 /// <summary>
-/// 適当にさまよう
+/// 適当にさまよう。プレイヤー側がロックオンしやすいように直線的に動く
 /// </summary>
-public class SampleIdle : IdleState
+public class SampleMoveState : MoveState
 {
-    protected Rigidbody2D myRb2d;
-    protected Transform myTransform;
-    int[] rotateAngleList = new int[6] { 3, 10, 5, -3, -10, -5 };
+    float[] rotateTimeList = new float[3] { 2, 1, 0.5f};
     protected float idleTime = 4f;
-    protected float rotateTime = 2f;
-    float selectAngle = 0;
+    protected float rotateTime = 1f;
     protected float nowTime;
     protected float randomTime = 0;
-    protected AugmentorEffectController AEC;
-    public SampleIdle(GameObject inputPlayer, Rigidbody2D rb2d, Transform transform, StateMachine inputStateMachine, AugmentorEffectController inputAEC)
+    protected bool turn2Left = true;
+    public SampleMoveState(GameObject inputPlayer, EnemyUnitMoveManagementScript inputEumms)
+    : base(inputPlayer, inputEumms)
     {
-        Player = inputPlayer;
-        myRb2d = rb2d;
-        myTransform = transform;
-        randomTime = Random.Range(0, 1);
-        stateMachine = inputStateMachine;
-        AEC = inputAEC;
+        randomTime = Random.Range(10, 30);
+    }
+    public override void Enter()
+    {
+        base.Enter();
+        //移動方向を決める
+        rotateTime = rotateTimeList[Random.Range(0, rotateTimeList.Count())];
     }
     public override void Update()
     {
         base.Update();
-        nowTime = Time.time % (idleTime + rotateTime + randomTime);
+        nowTime += Time.deltaTime;
+        nowTime %= (idleTime + rotateTime + randomTime);
+        //どっちに回転するか決める
         if (nowTime < idleTime)
         {
-            selectAngle = rotateAngleList[Random.Range(0, rotateAngleList.Count())];
-            myRb2d.AddForce(myTransform.up * 1f);
-            AEC.MoveForward();
+            turn2Left = Random.Range(0, 10) < 5;
         }
-        else if (nowTime < idleTime + rotateTime + randomTime)
+        else if (nowTime < idleTime + rotateTime)//回転
         {
-            RandomRotate(selectAngle);
+            RandomRotate();
+        }
+        else if (nowTime < idleTime + rotateTime + randomTime)//移動
+        {
+            EUMMS.AccelerateEnemy();
         }
     }
-    private void RandomRotate(float rotateAngle)
+    private void RandomRotate()
     {
-        myRb2d.velocity = myTransform.up * 10f;
-        myRb2d.AddTorque(rotateAngle);
-        if (rotateAngle <= 0)
+        if (turn2Left)
         {
-            AEC.RightTurn();
+            EUMMS.LeftTurnEnemy();
         }
         else
         {
-            AEC.LeftTurn();
+            EUMMS.RightTurnEnemy();
         }
-        myRb2d.angularVelocity = 0;
-    }
-    protected void LookAtPlayer()
-    {
-        Vector2 direction = Player.transform.position - myTransform.position;
-        if (Vector2.SignedAngle(direction, myTransform.up) <= 0)
-        {
-            AEC.RightTurn();
-        }
-        else
-        {
-            AEC.LeftTurn();
-        }
-        myTransform.up = direction;
-
     }
 }
 /// <summary>
@@ -103,36 +94,28 @@ public class SampleIdle : IdleState
 /// </summary>
 public class SampleAttackState : AttackState
 {
-    protected Transform myTransform;
-    protected Rigidbody2D rb2D;
     protected RefineEnemyUnitAttackManagementScript ReEUAMS;
-    /// <summary>
-    /// 加速倍率
-    /// </summary>
-    float sideStepVelocityEfficiency = 5f;
     /// <summary>
     /// 法線方向に加速するスパン
     /// </summary>
-    protected float sideStepSpan = 10;
+    protected float attackSpan = 10;
     protected float nowTime;
     protected float attackTime = -0.5f;
     bool playerDetected = false;
-    public SampleAttackState(GameObject inputPlayer, Transform inputTransform, Rigidbody2D inputRb2D, RefineEnemyUnitAttackManagementScript inputEUAMS, StateMachine inputStateMachine)
+    public SampleAttackState(GameObject inputPlayer, EnemyUnitMoveManagementScript inputEumms, RefineEnemyUnitAttackManagementScript inputReEUAMS)
+    : base(inputPlayer, inputEumms)
     {
-        Player = inputPlayer;
-        myTransform = inputTransform;
-        rb2D = inputRb2D;
-        ReEUAMS = inputEUAMS;
-        stateMachine = inputStateMachine;
+        ReEUAMS = inputReEUAMS;
     }
     public override void Enter()
     {
         Debug.Log("HyperAttack: Enter");
     }
-    public override void Update(){
+    public override void Update()
+    {
         base.Update();
-        RaycastHit2D[] raycastHit2Ds = Physics2D.RaycastAll(myTransform.position, (Player.transform.position - myTransform.position).normalized*30);
-        Debug.DrawLine(myTransform.position, (Player.transform.position - myTransform.position).normalized * 30,Color.cyan);
+        RaycastHit2D[] raycastHit2Ds = Physics2D.RaycastAll(EUMMS.transform.position, (Player.transform.position - EUMMS.transform.position).normalized * 30);
+        Debug.DrawLine(EUMMS.transform.position, (Player.transform.position - EUMMS.transform.position).normalized * 30, Color.cyan);
         for (int i = 0; i < raycastHit2Ds.Count(); i++)
         {
             RaycastHit2D hit2D = raycastHit2Ds[i];
@@ -143,45 +126,22 @@ public class SampleAttackState : AttackState
                 playerDetected = true;
                 break;
             }
+            else
+            {
+                ReEUAMS.SetDefaultTargetPosition();
+            }
         }
         if (!raycastHit2Ds.Any(hit2D => hit2D.transform.root.tag == GSetting.ObjTagName.PlayerUnit.ToString()))
         {
-            attackTime = -0.5f;
+            attackTime = -0.1f;
         }
-        Debug.Log("GGGGGGGGG"+attackTime);
-        nowTime = Time.time % sideStepSpan;
-        if (nowTime == 0)
-        {
-            SideStep(rb2D, myTransform, sideStepVelocityEfficiency);
-        }
-        else
-        {
-            LookPlayer(myTransform);
-        }
+        Debug.Log("GGGGGGGGG" + attackTime);
+        nowTime += Time.deltaTime;
         ReEUAMS.NormalAttack(attackTime);
         Debug.Log("HyperAttack: Update");
-    }
-    /// <summary>
-    /// 法線方向への加速処理
-    /// </summary>
-    /// <param name="inputRb2D"></param>
-    /// <param name="inputTransform"></param>
-    /// <param name="inputsideStepVelocityEfficiency"></param>
-    private void SideStep(Rigidbody2D inputRb2D,Transform inputTransform,float inputsideStepVelocityEfficiency){
-        int leftOrRight = Random.Range(0,2);
-        if(leftOrRight == 0){
-            inputRb2D.AddForce(myTransform.right * sideStepVelocityEfficiency);
-        }else{
-            inputRb2D.AddForce(-myTransform.right * sideStepVelocityEfficiency);
+        if (!EUMMS.DiscoverPlayer() || nowTime > attackSpan)
+        {
+            stateMachine.ChangeState(stateMachine.moveState);
         }
-    }
-    /// <summary>
-    /// プレイヤー方向へ向く処理
-    /// </summary>
-    /// <param name="inputPlayer"></param>
-    /// <param name="inputTransform"></param>
-    private void LookPlayer(Transform inputTransform){
-        Vector2 direction = Player.transform.position - inputTransform.position;
-        inputTransform.up = Vector2.Lerp(inputTransform.up,direction,Time.deltaTime);
     }
 }

@@ -53,6 +53,18 @@ public class PlayerSelectManager : MonoBehaviour
                 PMIT.SetMachine(pointedMachineBody);
             }
         }
+        else
+        {
+            pointedMachineBody = null;
+            if (selectedMachineBody != null)
+            {
+                PMIT.SetMachine(selectedMachineBody);
+            }
+            else
+            {
+                PMIT.SetMachine(null);
+            }
+        }
         if (selectedMachineBody != null)
         {
             //真ん中のカタパルトに機体が置かれる

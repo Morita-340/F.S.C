@@ -7,11 +7,11 @@ using System;
 public class MainCameraController : MonoBehaviour
 {
     Camera MainCam;
-    GameObject Player;
+    [SerializeField, ReadOnly] GameObject Player;
     [SerializeField] bool Setting = false;
     int maxDistanse = 0;
     float zoomRatio = 60f;
-    [SerializeField,ReadOnly]
+    [SerializeField, ReadOnly]
     bool isPlayerHoming = false;
     bool isScrolling = false;
     /// <summary>
@@ -32,12 +32,19 @@ public class MainCameraController : MonoBehaviour
     {
         if (VisibleUnitList.Contains(ReAUDMS)) { VisibleUnitList.Remove(ReAUDMS); }
     }
+    void Awake()
+    {
+        if (!Setting) Player = FindObjectOfType<RefinePlayerUnitDestroyManagementScript>().gameObject;
+    }
+    public void SetPlayer(GameObject Player)
+    {
+        this.Player = Player;
+    }
     // Start is called before the first frame update
     void Start()
     {
         isPlayerHomingTrigger = new BoolEdgeTrigger(() => isPlayerHoming);
         MainCam = this.GetComponent<Camera>();
-        if (!Setting) Player = FindObjectOfType<RefinePlayerUnitDestroyManagementScript>().gameObject;
 
     }
 
@@ -49,7 +56,6 @@ public class MainCameraController : MonoBehaviour
         {
             SetCursolToPlayerOffset();
             this.transform.position = Player.transform.position + cursolToPlayerOffset + new Vector3(0, 0, -5);
-            Debug.LogAssertion("WWWHHHWWWW");
         }
         //ZoomRatioControll(maxDistanse);
     }
@@ -70,11 +76,11 @@ public class MainCameraController : MonoBehaviour
         }
         else if (diffVec.normalized.x > 0.7f)
         {
-            offsetX = diffVec.normalized.x*22;
+            offsetX = diffVec.normalized.x * 22;
         }
         else if (diffVec.normalized.x < -0.7f)
         {
-            offsetX = diffVec.normalized.x*22;
+            offsetX = diffVec.normalized.x * 22;
         }
         else
         {
@@ -86,11 +92,11 @@ public class MainCameraController : MonoBehaviour
         }
         else if (diffVec.normalized.y > 0.4f)
         {
-            offsetY = diffVec.normalized.y*13;
+            offsetY = diffVec.normalized.y * 13;
         }
         else if (diffVec.normalized.y < -0.4f)
         {
-            offsetY = diffVec.normalized.y*13;
+            offsetY = diffVec.normalized.y * 13;
         }
         else
         {
@@ -107,16 +113,17 @@ public class MainCameraController : MonoBehaviour
         //    cursolToPlayerOffset = diffVec.normalized*ratio*50;
         //}
         //cursolToPlayerOffset = new Vector3(offsetX, offsetY, 0);
-        DOTween.To(() => cursolToPlayerOffset,(x) => cursolToPlayerOffset = x,new Vector3(offsetX, offsetY, 0),0.2f);
+        DOTween.To(() => cursolToPlayerOffset, (x) => cursolToPlayerOffset = x, new Vector3(offsetX, offsetY, 0), 0.2f);
         //DOVirtual.Vector3(cursolToPlayerOffset,new Vector3(offsetX, offsetY, 0),0.1f,cursolToPlayerOffset)
     }
     public void SetIsPlayerHomingTrue()
     {
+        Debug.LogAssertion("LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL");
         isPlayerHoming = true;
     }
     public void EngineIgniteShake()
     {
-        StartCoroutine(Shake(0.2f, 0.2f));
+        StartCoroutine(Shake(1f, 0.2f));
     }
     public void ExplosionShake(float duration, float magnitude)
     {
@@ -184,11 +191,11 @@ public class MainCameraController : MonoBehaviour
     /// MCC側のスクロール初期設定　StartPosまで移動してもらう
     /// </summary>
     /// <param name="input"></param>
-    public IEnumerator MoveToScrollStartPos(Vector2 inputPos ,Action<int> callBack)
+    public IEnumerator MoveToScrollStartPos(Vector2 inputPos, Action<int> callBack)
     {
-        int moveSec = (int)(transform.position - new Vector3(inputPos.x, inputPos.y, transform.position.z)).magnitude/10 +1;
+        int moveSec = (int)(transform.position - new Vector3(inputPos.x, inputPos.y, transform.position.z)).magnitude / 10 + 1;
         callBack.Invoke(moveSec);
-        transform.DOMove(new Vector3(inputPos.x,inputPos.y,transform.position.z),moveSec).SetEase(Ease.Linear);
+        transform.DOMove(new Vector3(inputPos.x, inputPos.y, transform.position.z), moveSec).SetEase(Ease.Linear);
         yield return null;
     }
     /// <summary>
@@ -196,9 +203,31 @@ public class MainCameraController : MonoBehaviour
     /// </summary>
     /// <param name="inputPos"></param>
     /// <returns></returns>
-    public IEnumerator MoveToScrollGoalPos(Vector2 inputPos,float ScrollTime)
+    public IEnumerator MoveToScrollGoalPos(Vector2 inputPos, float ScrollTime)
     {
-        transform.DOMove(new Vector3(inputPos.x,inputPos.y,transform.position.z),ScrollTime).SetEase(Ease.Linear);
+        transform.DOMove(new Vector3(inputPos.x, inputPos.y, transform.position.z), ScrollTime).SetEase(Ease.Linear);
+        yield return null;
+    }
+    /// <summary>
+    /// 次の目標地点を理解してもらうためにカメラ移動
+    /// </summary>
+    /// <param name="FocusPosition"></param>
+    /// <returns></returns>
+    public IEnumerator CameraFocusObject(Vector3 FocusPosition)
+    {
+        Debug.LogAssertion("Test:MCC"+FocusPosition);
+        float waitTime = 0.4f;
+        float moveTime = 0.2f;
+        //フラグを切らないと移動できないので
+        isPlayerHoming = false;
+        transform.DOMove(FocusPosition+new Vector3(0,0,-10), moveTime,true);
+        yield return new WaitForSeconds(moveTime);
+        //待機
+        yield return new WaitForSeconds(waitTime);
+        transform.DOMove(Player.transform.position, moveTime,true);
+        moveTime = moveTime - 0.1f > 0 ? moveTime - 0.1f : 0;
+        yield return new WaitForSeconds(moveTime);
+        isPlayerHoming = true;
         yield return null;
     }
 }

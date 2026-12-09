@@ -30,11 +30,11 @@ public class WeaponUnitBase : AttackUnit
     {
         //分離の度にiconが再生成されてしまうため、その前に以前生成したiconを消去しておく
         //毎回Instantiateするのは処理が重くなりそうだが、WeaponUnit全てに対して予めヒエラルキー上でiconを設定しSetActiveを管理するのは面倒くさすぎるのでこちらを採用した
-        if(this.transform.childCount > 0){
-            foreach(Transform child in this.transform){
-                Destroy(child.gameObject);
-            }
-        }
+        //if(this.transform.childCount > 0){
+        //    foreach(Transform child in this.transform){
+        //        Destroy(child.gameObject);
+        //    }
+        //}
         base.Start();
     }
 

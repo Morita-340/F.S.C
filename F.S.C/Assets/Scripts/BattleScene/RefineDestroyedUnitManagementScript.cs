@@ -7,9 +7,11 @@ using UnityEngine;
 
 public class RefineDestroyedUnitManagementScript : MonoBehaviour
 {
+    protected bool knockBackInterval = false;
+    Coroutine KnockBackCoroutine;
     //生成時に決めておく
-    [SerializeField, ReadOnly]protected GSetting.PartsConnectSituation ConnectSituation = GSetting.PartsConnectSituation.NotSet;
-    [SerializeField] private Rigidbody2D rb2D;
+    [SerializeField, ReadOnly] protected GSetting.PartsConnectSituation ConnectSituation = GSetting.PartsConnectSituation.NotSet;
+    [SerializeField] private Rigidbody2D rb2d;
     /// <summary>
     /// 生成時の回転角と移動方向を格納するx,y=移動方向のベクトル、z=回転角
     /// </summary>
@@ -23,15 +25,27 @@ public class RefineDestroyedUnitManagementScript : MonoBehaviour
     /// <summary>
     /// 損傷状況に関係なく、今子オブジェクトとして存在しているパーツのリスト
     /// </summary>
-    [SerializeField,ReadOnly]List<ReversibleConnectionPartsController> ChildPartsList = new List<ReversibleConnectionPartsController>();
+    [SerializeField, ReadOnly] List<ReversibleConnectionPartsController> ChildPartsList = new List<ReversibleConnectionPartsController>();
     /// <summary>
     /// 小破及び無傷のパーツのグループをまとめたリスト
     /// </summary>
     List<List<AbstractPartsController>> PartsGroupList = new List<List<AbstractPartsController>>();
-    [SerializeField,ReadOnly]
+    [SerializeField, ReadOnly]
     private int partsAttackPower = 0;
-    [SerializeField,ReadOnly]
+    [SerializeField, ReadOnly]
     private int partsHP = 0;
+    /// <summary>
+    /// 外力（壁や機体への衝突）による速度変化
+    /// </summary>
+    [SerializeField,ReadOnly]protected Vector2 externalVelocity = Vector2.zero;
+    /// <summary>
+    /// パーツが減速するときの速度下限値
+    /// </summary>
+    protected float drive_minimum_speed_factor = 11.4f;
+    /// <summary>
+    /// パーツが加速するときの速度上限値
+    /// </summary>
+    protected float drive_maximum_speed_factor = 11.4f;
     // Start is called before the first frame update
     private void Awake()
     {
@@ -41,12 +55,16 @@ public class RefineDestroyedUnitManagementScript : MonoBehaviour
         else { instModeNum = 2; }
         StartCoroutine(ColliderAndSpriteProcess(instModeNum));
     }
-    private void Start(){
+    private void Start()
+    {
         MainCamera = GameObject.Find("Main Camera").GetComponent<MainCameraController>();
         //武器が制御ユニットとの接続を取れるように分離できているなら、表彰として何かしらUIを表示させたい
-        foreach(Transform child in transform){
-            if(child.GetComponent<WeaponUnitBase>()){
-                if(child.GetComponent<WeaponUnitBase>().IsWCUBenabled()){
+        foreach (Transform child in transform)
+        {
+            if (child.GetComponent<WeaponUnitBase>())
+            {
+                if (child.GetComponent<WeaponUnitBase>().IsWCUBenabled())
+                {
                     //表彰の処理
                 }
             }
@@ -92,7 +110,6 @@ public class RefineDestroyedUnitManagementScript : MonoBehaviour
         }
         Debug.LogAssertion("AAAA");
         AnalysisConnectSituation();
-
     }
     public int GetAttackPower()
     {
@@ -134,14 +151,15 @@ public class RefineDestroyedUnitManagementScript : MonoBehaviour
     /// 子オブジェクトの全ユニットのスプライトを半透明にするか否かを指定するメソッド
     /// </summary>
     /// <param name="flag"></param>
-    private void ChildrenSpriteTranslucent(bool flag){
+    private void ChildrenSpriteTranslucent(bool flag)
+    {
         if (DestroyedUnitManager.transform.childCount != 0)
         {
             foreach (AbstractPartsController APC in ChildPartsList)
             {
                 APC.ChildrenSpriteTranslucent(flag);
             }
-        } 
+        }
     }
     /// <summary>
     /// DestroyedUnit生成時のコライダーとスプライトの処理が3パターン存在するためここで管理
@@ -207,6 +225,7 @@ public class RefineDestroyedUnitManagementScript : MonoBehaviour
         InstMoveAndRotateVector.x = vectorX;
         InstMoveAndRotateVector.y = vectorY;
         InstMoveAndRotateVector.z = UnityEngine.Random.Range(-0.2f, 0.2f);
+        rb2d.velocity = new Vector3(InstMoveAndRotateVector.x, InstMoveAndRotateVector.y, 0);
     }
     /*以下接続状況の把握処理**************************************/
     private void AnalysisConnectSituation()
@@ -220,7 +239,7 @@ public class RefineDestroyedUnitManagementScript : MonoBehaviour
         RecordConnectSituation();
         foreach (ReversibleConnectionPartsController childPart in ChildPartsList)
         {
-            if (childPart.GetActiveJointLink() == null ? false:childPart.GetActiveJointLink().isJointLinkEmpty())
+            if (childPart.GetActiveJointLink() == null ? false : childPart.GetActiveJointLink().isJointLinkEmpty())
             {
                 EmptyActiveJointUnit = childPart.GetActiveJointLink();
             }
@@ -257,7 +276,7 @@ public class RefineDestroyedUnitManagementScript : MonoBehaviour
             //まとまり一つをリストとして格納を進めていくためにリストを定義
             List<AbstractPartsController> Parts = new List<AbstractPartsController>();
             //=今回のループで使うリストにスタックの種になるパーツを格納
-            Debug.LogAssertion("AAAE"+RCPC.gameObject.name);
+            Debug.LogAssertion("AAAE" + RCPC.gameObject.name);
             Parts.Add(RCPC);
             RCPC.SetSearchFlag(true);
             //ローカルの方のコピーリストから探索済みパーツを削除する
@@ -280,11 +299,11 @@ public class RefineDestroyedUnitManagementScript : MonoBehaviour
                 //リストを走査
                 foreach (ReversibleConnectionPartsController part in partsLink)
                 {
-                    Debug.LogAssertion("AAAU"+part.gameObject.name);
+                    Debug.LogAssertion("AAAU" + part.gameObject.name);
                     //未探索　かつ　損傷が小破及び無傷　なら
                     if (!part.GetSearchFlag() && (part.GetPartsDamageStatus() == GSetting.PartsDamageStatus.NoDamage || part.GetPartsDamageStatus() == GSetting.PartsDamageStatus.MinorDamage))
                     {
-                        Debug.LogAssertion("AAAV"+part.gameObject.name);
+                        Debug.LogAssertion("AAAV" + part.gameObject.name);
                         //スタックにリンクを格納する
                         stack.Push(part);
                         //ローカルの方のコピーリストから探索済みパーツを削除する
@@ -344,7 +363,7 @@ public class RefineDestroyedUnitManagementScript : MonoBehaviour
     /// </summary>
     private void RecordConnectSituation()
     {
-        Debug.LogAssertion("AAAZ"+PartsGroupList.Count);
+        Debug.LogAssertion("AAAZ" + PartsGroupList.Count);
         switch (PartsGroupList.Count)
         {
             case 0:
@@ -465,7 +484,7 @@ public class RefineDestroyedUnitManagementScript : MonoBehaviour
         line.loop = false;
 
         //頂点の初期設定
-        Vector3[] positions = new Vector3[]{EmptyActiveJointUnit.transform.position,SelectedP_JointPos};
+        Vector3[] positions = new Vector3[] { EmptyActiveJointUnit.transform.position, SelectedP_JointPos };
 
         //頂点の数を設定
         line.positionCount = positions.Length;
@@ -491,8 +510,69 @@ public class RefineDestroyedUnitManagementScript : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
-        if(transform.childCount == 0){Destroy(gameObject);}
-        rb2D.velocity = new Vector3(InstMoveAndRotateVector.x,InstMoveAndRotateVector.y,0);
-        transform.Rotate(0,0,InstMoveAndRotateVector.z);
+        if (transform.childCount == 0) { Destroy(gameObject); }
+        transform.Rotate(0, 0, InstMoveAndRotateVector.z);
+    }
+    /// <summary>
+    /// ノックバック
+    /// </summary>
+    /// <param name="hitPos"></param>
+    public void KnockBack(Vector2 hitPos, float interval)
+    {
+        if (knockBackInterval)
+        {
+
+        }
+        else
+        {
+            KnockBackCoroutine = StartCoroutine(Temporary_knockBackInterval(interval));
+            Debug.LogAssertion("BNGH");
+            externalVelocity += ((Vector2)transform.position - hitPos).normalized * 20;
+            //めり込んで連続ヒットしたときに呼ばれないように（超加速しないように）するために僅かにインターバルを設定
+        }
+    }
+    /// <summary>
+    /// 一定時間ノックバックを止める
+    /// </summary>
+    /// <param name="time"></param>
+    /// <returns></returns>
+    private IEnumerator Temporary_knockBackInterval(float time)
+    {
+        yield return new WaitForSeconds(time);
+        knockBackInterval = false;
+    }
+    protected virtual void FixedUpdate()
+    {
+        SpeedConvergenceInBounds(0.1f);
+    }
+    /// <summary>
+    /// 機体の速度設定。外力と内力の加算によって想定を超えた超加速してしまうことの回避
+    /// </summary>
+    /// <param name="UpperterminalVelocity">xyの上限</param>
+    /// <param name="LowerterminalVelocity">xyの下限</param>
+    /// <param name="inputAcceleration">加速度</param>
+    void SpeedConvergenceInBounds(float inputAcceleration)
+    {
+        Vector2 UpperTerminalVelocityLimit = new Vector2(drive_maximum_speed_factor, drive_maximum_speed_factor);
+        Vector2 LowerTerminalVelocityLimit = new Vector2(-drive_minimum_speed_factor, -drive_minimum_speed_factor);
+        //加速度。これはデフォルト値
+        float acceleration = 0.1f;
+        acceleration = inputAcceleration;
+        if (UpperTerminalVelocityLimit.x < rb2d.velocity.x)
+        {
+            rb2d.velocity = new Vector2(UpperTerminalVelocityLimit.x - acceleration, rb2d.velocity.y);
+        }
+        if (UpperTerminalVelocityLimit.y < rb2d.velocity.y)
+        {
+            rb2d.velocity = new Vector2(rb2d.velocity.x, UpperTerminalVelocityLimit.y - acceleration);
+        }
+        if (LowerTerminalVelocityLimit.x > rb2d.velocity.x)
+        {
+            rb2d.velocity = new Vector2(LowerTerminalVelocityLimit.x + acceleration, rb2d.velocity.y);
+        }
+        if (LowerTerminalVelocityLimit.y > rb2d.velocity.y)
+        {
+            rb2d.velocity = new Vector2(rb2d.velocity.x, LowerTerminalVelocityLimit.y + acceleration);
+        }
     }
 }

@@ -66,7 +66,7 @@ public class ReversibleConnectionPartsController : AbstractPartsController
         SetPartSetting();
         for (int i = 0; i < gameObject.transform.childCount; i++)
         {
-            gameObject.transform.GetChild(i).gameObject.GetComponent<UnitBase>().UnitSetting(tag, gameObject.layer);
+            gameObject.transform.GetChild(i).gameObject.GetComponent<UnitBase>()?.UnitSetting(tag, gameObject.layer);
         }
         SetUnitData();
     }
@@ -188,6 +188,26 @@ public class ReversibleConnectionPartsController : AbstractPartsController
         else
         {
             DamageStatus = GSetting.PartsDamageStatus.MinorDamage;
+        }
+        //DestroyedUnitなら縁の色を変える（鹵獲の可否を判断しやすくするため）
+        if (childObjTagName == GSetting.ObjTagName.DestroyedUnit)
+        {
+            switch (DamageStatus)
+            {
+                case GSetting.PartsDamageStatus.MinorDamage:
+                case GSetting.PartsDamageStatus.NoDamage:
+                    {
+                        outlineColor = Color.blue;
+                        break;
+                    }
+                case GSetting.PartsDamageStatus.NotSet:
+                case GSetting.PartsDamageStatus.HeavilyDamage:
+                    {
+                        outlineColor = Color.black;
+                        break;
+                    }
+                default: outlineColor = Color.black; break;
+            }
         }
     }
     public void SetSearchFlag(bool flag)

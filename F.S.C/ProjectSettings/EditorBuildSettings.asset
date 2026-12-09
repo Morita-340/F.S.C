@@ -26,4 +26,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/RefineStageTest.unity
     guid: adcfbc96912115e4fb80671584719360
+  - enabled: 1
+    path: Assets/Scenes/DefeatEnemyWaveAttack.unity
+    guid: 0c6faa893907d5648891086f345df7a3
   m_configObjects: {}

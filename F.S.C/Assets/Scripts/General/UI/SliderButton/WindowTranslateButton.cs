@@ -27,23 +27,28 @@ public class WindowTranslateButton : SliderButton
     protected virtual IEnumerator SceneTranslate()
     {
         if (TranslateScene == null) { Debug.LogAssertion("TranslateScene is null"); yield break; }
+        Debug.LogAssertion("AAAAB");
         if (soundPlaying == false)
         {
             SCer.PlaySE(1);
             yield return SCer.FadeBGM();
             soundPlaying = true;
+         Debug.LogAssertion("AAAAC");
         }
         if (Time.timeScale == 0)
         {
             Time.timeScale = 0.1f;
             yield return new WaitForSeconds(0.2f);
+            Debug.LogAssertion("AAAAD");
         }
         else
         {
             yield return new WaitForSeconds(2f);
+             Debug.LogAssertion("AAAAE");
         }
+        Debug.LogAssertion("QQQ_" + gameObject.name);
         Time.timeScale = 1;
-        Debug.Log("QQQ_" + gameObject.name);
+        Debug.LogAssertion("QQQ_" + gameObject.name);
         SceneManager.LoadScene(TranslateScene.ToString());
     }
     /// <summary>
